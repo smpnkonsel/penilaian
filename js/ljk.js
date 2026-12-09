@@ -10,6 +10,11 @@ const TUJUAN=[
   {k:"SAS",lbl:"SAS (Sumatif Akhir Semester)",jenis:"SAS",tp:"",cid:"sas"},
   ...Array.from({length:10},(_,i)=>({k:"UH "+(i+1),lbl:"UH "+(i+1)+" (Sumatif)",jenis:"Sumatif",tp:"UH "+(i+1),cid:"s"+(i+1)}))];
 
+/* Pengaturan scan kamera */
+const SCAN_LEBAR=1280;   // sisi terpanjang frame yang dianalisis (px)
+const SCAN_JEDA=100;     // jeda antar analisis (ms)
+const SCAN_STABIL=2;     // pembacaan identik berturut-turut sebelum hasil diterima
+
 /* ---------- pengolahan gambar ---------- */
 async function muatGambar(f){
   let bmp;
@@ -182,7 +187,7 @@ export function buatLjk(c){
     const b=$("lsv");if(b)b.disabled=true;
     try{await c.tulis("nilai",items,(a,n)=>{if($("lsv"))$("lsv").textContent="Menyimpan "+a+"/"+n+"…"});
       S.hasil=S.hasil.filter(r=>!pakai.has(r));toast("✓ "+items.length+" nilai "+T.k+" tersimpan ke Input Nilai");rHasil()}
-    catch(e){toast("Gagal menyimpan: "+e.message);rHasil()}}
+    catch(e){toast("Gagal menyimpan: "+e.message,true);rHasil()}}
 
   function rHasil(){
     const box=$("hs");if(!box)return;
@@ -217,31 +222,54 @@ export function buatLjk(c){
     el.textContent=ok?`✓ Kunci lengkap (${S.n} soal)`:`Kunci ${k.length}/${S.n} huruf`+(bad?" · ada huruf di luar pilihan jawaban":"");
     const total=siswaKelas().length,siap=!!(S.kls.length&&S.mp&&ok&&total<=99);["lcam","lc2"].forEach(i=>{$(i).disabled=!siap});$("lp").disabled=!(S.kls.length&&S.mp);if(total>99){el.className="msg err";el.textContent="Total siswa "+total+" melebihi 99. No. Absen hanya 2 digit, kurangi kelas yang dipilih."}}
 
-  /* ---------- scan langsung dengan kamera ---------- */
+  /* ---------- scan langsung dengan kamera (gaya scanner) ----------
+     Lembar terbaca otomatis begitu masuk bingkai. Hasil (nama, skor, jawaban)
+     tampil di jendela: OK menyimpan ke Input Nilai, Ulangi scan membatalkan
+     dan kamera menunggu lembar berikutnya. */
   async function kamera(){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Kamera tidak tersedia. Buka aplikasi lewat https.");return}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Kamera tidak tersedia. Buka aplikasi lewat https.",true);return}
     const T=TUJUAN.find(x=>x.k===S.tj),kun=kunciArr(),sis=siswaKelas();
     let stream;
     try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false})}
-    catch(e){toast("Kamera tidak bisa dibuka: "+(e.message||e.name));return}
+    catch(e){toast("Kamera tidak bisa dibuka: "+(e.message||e.name),true);return}
     const ov=document.createElement("div");
     ov.style.cssText="position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column";
     ov.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px))">
-      <div><b>Scan ${esc(T.k)} · ${esc(S.mp)}</b><div id="ks" style="font-size:.8rem;opacity:.85"></div></div><button class="d" id="kx">Selesai</button></div>
+      <div><b>Scan ${esc(T.k)} · ${esc(S.mp)}</b><div id="ks" style="font-size:.8rem;opacity:.85"></div></div>
+      <button class="d" id="kx">Selesai</button></div>
       <video playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:contain;background:#000"></video>
       <div id="kp" style="background:var(--card);color:var(--tx);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:55vh;overflow:auto"></div>`;
     document.body.appendChild(ov);
     const video=ov.querySelector("video"),panel=ov.querySelector("#kp"),head=ov.querySelector("#ks"),cv=document.createElement("canvas");
+    // Jendela hasil scan (modal) di atas tampilan kamera
+    const mo=document.createElement("div");
+    mo.style.cssText="position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.65)";
+    ov.appendChild(mo);
+    const tutupModal=()=>{mo.style.display="none";mo.innerHTML=""};
     video.srcObject=stream;video.play().catch(()=>{});
     let jalan=true,beku=null,last="",cnt=0,kosong=0,ab={absen:null,key:""},simpanN=0;const sudah=new Set();
+    const TIP="Arahkan kamera ke lembar jawaban. Seluruh kertas dan 4 kotak hitam harus terlihat, posisi tegak.";
     const info=t=>{panel.innerHTML=`<div class="msg" style="margin:0;text-align:center">${t}</div>`};
     const kepala=()=>{head.textContent="Kelas "+kelasTeks()+" · "+simpanN+" siswa tersimpan"};
     const tutup=()=>{jalan=false;stream.getTracks().forEach(t=>t.stop());ov.remove()};
     ov.querySelector("#kx").onclick=tutup;
     const lamaNilai=s=>c.nilai().find(n=>n.kelas===s.kelas&&n.mapel===S.mp&&n.jenis===T.jenis&&(n.tp||"")===T.tp&&keyS(n)===keyS(s));
+
+    // Simpan nilai satu siswa, lalu tandai lembar ini sudah diproses.
+    async function simpanSiswa(s,h){
+      const o=lamaNilai(s);
+      await c.tulis("nilai",[{id:o?o.id:["n",slug(s.kelas),slug(S.mp),T.cid,slug(keyS(s))].join("_"),
+        d:{kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:h.s}}]);
+      simpanN++;sudah.add(s.id);ab={absen:beku.absen,key:beku.absen+"|"+beku.jwb.join(",")}}
+    function selesai(s,h){
+      tutupModal();beku=null;last="";cnt=0;kosong=0;kepala();
+      info("✓ <b>"+esc(s.nama)+"</b> disimpan · skor "+h.s+". Scan lembar berikutnya.")}
     function tampil(){
       const s=sis.find(x=>x.id===beku.sid),h=hitung(beku,kun),lama=s&&lamaNilai(s);
-      panel.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      mo.style.display="flex";
+      mo.innerHTML=`<div style="background:var(--card);color:var(--tx);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:90vh;overflow:auto">
+        <div class="msg" style="font-weight:800;letter-spacing:1px;margin:0 0 8px">HASIL SCAN</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
         <div><div style="font-size:1.15rem;font-weight:700">${s?esc(s.nama):"Siswa tidak dikenali"}</div>
           <div class="msg" style="margin:0">Kelas ${esc(s?s.kelas:kelasTeks())} · No. Absen ${beku.absen??"?"}</div></div>
         <div style="text-align:center"><b style="font-size:2rem;line-height:1">${h.s}</b><div class="msg" style="margin:0">skor</div></div></div>
@@ -253,37 +281,36 @@ export function buatLjk(c){
         <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${kun.map((a,q)=>{const j=beku.jwb[q],ok=j===a,tx=j>=0?HURUF[j]:j===-2?"ganda":"–";
           return `<span style="font-size:.72rem;padding:2px 6px;border-radius:6px;background:var(${ok?"--okbg":"--badbg"});color:var(${ok?"--ok":"--bad"})">${q+1} ${tx}${ok?"":" ("+HURUF[a]+")"}</span>`}).join("")}</div>
         <div class="msg">Merah = salah, huruf dalam kurung = kunci.</div>
-        <div style="display:flex;gap:8px;margin-top:8px"><button class="s" id="kul" style="flex:1">Ulangi</button><button id="kok" style="flex:2" ${s?"":"disabled"}>OK, simpan ke ${esc(T.k)}</button></div>`;
-      panel.querySelector("#kss").onchange=e=>{beku.sid=e.target.value;tampil()};
-      panel.querySelector("#kul").onclick=()=>{beku=null;last="";cnt=0;info("Arahkan kamera ke lembar jawaban.")};
-      panel.querySelector("#kok").onclick=async()=>{
-        const b=panel.querySelector("#kok");b.disabled=true;b.textContent="Menyimpan…";
-        const o=lamaNilai(s);
-        const item={id:o?o.id:["n",slug(s.kelas),slug(S.mp),T.cid,slug(keyS(s))].join("_"),
-          d:{kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:h.s}};
-        try{await c.tulis("nilai",[item])}
-        catch(e){panel.insertAdjacentHTML("afterbegin",'<div class="msg err">Gagal menyimpan: '+esc(e.message)+"</div>");b.disabled=false;b.textContent="OK, simpan ke "+T.k;return}
-        simpanN++;sudah.add(s.id);ab={absen:beku.absen,key:beku.absen+"|"+beku.jwb.join(",")};
-        beku=null;last="";cnt=0;kosong=0;kepala();
-        info("✓ "+esc(s.nama)+" disimpan ("+h.s+"). Scan lembar berikutnya.")}}
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="s" id="kul" style="flex:1">Ulangi scan</button><button id="kok" style="flex:2" ${s?"":"disabled"}>OK, simpan ke ${esc(T.k)}</button></div></div>`;
+      mo.querySelector("#kss").onchange=e=>{beku.sid=e.target.value;tampil()};
+      mo.querySelector("#kul").onclick=()=>{tutupModal();beku=null;last="";cnt=0;info(TIP)};
+      mo.querySelector("#kok").onclick=async()=>{
+        const b=mo.querySelector("#kok");b.disabled=true;b.textContent="Menyimpan…";
+        try{await simpanSiswa(s,h)}
+        catch(e){mo.firstChild.insertAdjacentHTML("afterbegin",'<div class="msg err">Gagal menyimpan: '+esc(e.message)+"</div>");b.disabled=false;b.textContent="OK, simpan ke "+T.k;return}
+        selesai(s,h)}}
+
     async function tick(){
       if(!jalan)return;
       try{
         if(!beku&&video.videoWidth){
-          const sc=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+          const sc=Math.min(1,SCAN_LEBAR/Math.max(video.videoWidth,video.videoHeight));
           cv.width=Math.round(video.videoWidth*sc);cv.height=Math.round(video.videoHeight*sc);
           cv.getContext("2d",{willReadFrequently:true}).drawImage(video,0,0,cv.width,cv.height);
           const r=analisis(olahCanvas(cv),S.n,S.opsi);
-          if(!r){last="";cnt=0;if(++kosong>=4)ab={absen:null,key:""};info("Arahkan kamera ke lembar jawaban. Seluruh kertas dan 4 kotak hitam harus terlihat, posisi tegak.")}
+          if(!r){last="";cnt=0;if(++kosong>=4)ab={absen:null,key:""};info(TIP)}
           else{kosong=0;const key=r.absen+"|"+r.jwb.join(",");
             if((ab.absen!=null&&r.absen===ab.absen)||key===ab.key)info("Lembar ini sudah disimpan. Ganti dengan lembar berikutnya.");
             else{if(key===last)cnt++;else{last=key;cnt=1}
-              if(cnt>=3){beku={...r,sid:(sis[r.absen-1]||{}).id||""};if(navigator.vibrate)navigator.vibrate(60);tampil()}
-              else info("Lembar terdeteksi, tahan sebentar…")}}}
+              if(cnt>=SCAN_STABIL){
+                beku={...r,sid:(sis[r.absen-1]||{}).id||""};
+                if(navigator.vibrate)navigator.vibrate(60);
+                tampil()}
+              else info("Lembar terdeteksi, membaca…")}}}
       }catch(e){info("Gagal membaca: "+esc(e.message||e))}
-      setTimeout(tick,350)}
-    kepala();info("Arahkan kamera ke lembar jawaban. Seluruh kertas dan 4 kotak hitam harus terlihat, posisi tegak.");
-    video.onloadedmetadata=()=>{};tick()}
+      setTimeout(tick,SCAN_JEDA)}
+    kepala();info(TIP);
+    tick()}
 
   return function rLjk(){
     const ks=c.kelasList(),mps=[...new Set([...(c.daftarMapel||[]),...c.nilai().map(n=>n.mapel).filter(Boolean).sort()])];
@@ -304,7 +331,7 @@ export function buatLjk(c){
     <details style="margin-top:8px"><summary class="msg">Daftar No. Absen ${esc(kelasTeks())} (${sis.length} siswa)</summary>
       <div class="msg">${sis.map((s,i)=>`${i+1}. ${esc(s.nama)}${S.kls.length>1?" ("+esc(s.kelas)+")":""}`).join("<br>")||"Pilih kelas dulu."}<br><br>Nomor mengikuti urutan kelas lalu nama A–Z. Bila siswa ditambah atau dihapus, nomor bergeser; cetak ulang daftar ini.</div></details></div>
     <div class="card"><p class="t">Pindai lembar jawaban</p>
-      <p class="msg" style="margin:0 0 8px">Tekan Scan kamera, arahkan ke lembar jawaban (posisi tegak, seluruh kertas dan 4 kotak hitam terlihat, cahaya merata). Nama, skor, dan jawaban muncul otomatis, lalu tekan OK untuk menyimpan.</p>
+      <p class="msg" style="margin:0 0 8px">Tekan Scan kamera, lalu arahkan ke lembar jawaban (posisi tegak, seluruh kertas dan 4 kotak hitam terlihat, cahaya merata). Lembar dibaca otomatis, lalu hasilnya muncul di jendela: tekan OK untuk menyimpan, atau Ulangi scan bila ingin memindai ulang.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lcam">🎥 Scan dengan kamera</button><button class="s" id="lc2">🖨 Pilih hasil scan printer (PDF / foto)</button></div>
       <input type="file" id="lf2" accept="image/*,application/pdf,.pdf" multiple class="hide">
       <div id="lps" class="msg"></div></div><div id="hs"></div>`;
