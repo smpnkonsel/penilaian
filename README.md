@@ -8,19 +8,12 @@ Beranda, Data Siswa (impor Excel/CSV), dan Input Nilai. Data disimpan di Firesto
 3. Klik kanan `index.html` > **Open with Live Server**.
    (Jangan buka dengan klik dua kali: modul JavaScript butuh http://, bukan file://.)
 
-## Menyiapkan Firestore (sekali saja)
-1. Firebase Console > proyek `apk-penilaian-264fd` > **Build > Firestore Database > Create database**.
-2. Tab **Rules**. Untuk uji coba sementara:
+## Menyiapkan Firestore
+1. Firebase Console > proyek `apk-penilaian-b61a6` > **Build > Firestore Database**.
+2. Gunakan aturan keamanan yang sesuai dengan autentikasi aplikasi. Jangan memakai `allow read, write: if true` untuk penggunaan sekolah sebenarnya.
+3. File `firestore (1).rules` saat ini masih mengizinkan baca dan create/update publik pada beberapa koleksi, serta menolak delete. Ini hanya konfigurasi sementara dan belum layak produksi. Sebelum dipakai dengan data siswa sungguhan, pasang Firebase Authentication dan Rules berbasis peran.
 
-       rules_version = '2';
-       service cloud.firestore {
-         match /databases/{database}/documents {
-           match /{document=**} { allow read, write: if true; }
-         }
-       }
-
-   Aturan ini membuka data untuk siapa saja yang tahu alamat proyek. Pakai hanya untuk uji coba,
-   lalu ganti dengan aturan berbasis login (Firebase Authentication) sebelum dipakai sungguhan.
+> Catatan: `js/firebase copy.js` adalah salinan lama dengan project ID berbeda (`apk-penilaian-264fd`). Aplikasi aktif memakai `js/firebase.js` dengan project ID `apk-penilaian-b61a6`. Jangan menukar keduanya tanpa memastikan proyek Firestore tujuan.
 
 ## Struktur
 - `index.html`  halaman utama

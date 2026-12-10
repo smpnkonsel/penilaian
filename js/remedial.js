@@ -234,8 +234,11 @@ document.addEventListener("click", e => {
 // PENGATURAN
 // ------------------------------------------------
 
-const kktp = () => {
-  const k = Number(atur.kktp ?? lokal("hn-kktp", 75));
+const slug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
+const kktp = (kl = $("rKl")?.value, mp = $("rMp")?.value) => {
+  // Samakan persis dengan Input Nilai dan Rekap: KKTP tersimpan per kelas + mapel.
+  const cfg = lokal("kolom:" + slug(mp) + ":" + slug(kl), {});
+  const k = Number(cfg.kktp ?? atur.kktp ?? lokal("hn-kktp", 75));
   return Number.isFinite(k) && k >= 0 && k <= 100 ? k : 75;
 };
 
@@ -331,9 +334,8 @@ function nilaiAwal(s, kl, mp) {
   const w = bobotMapel(mp);
 
   const punya = nilai.filter(n =>
-    n.kelas === kl &&
-    n.mapel === mp &&
-    keyS(n) === keyS(s) &&
+    n.kelas === kl && n.mapel === mp &&
+    ((s.studentId && n.studentId === s.studentId) || (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama))) &&
     angka(n.nilai) !== null
   );
 
@@ -396,9 +398,8 @@ function komponenPerluRemedial(s, kl, mp) {
   const komponen = daftarKomponen(kl, mp);
 
   const punya = nilai.filter(n =>
-    n.kelas === kl &&
-    n.mapel === mp &&
-    keyS(n) === keyS(s)
+    n.kelas === kl && n.mapel === mp &&
+    ((s.studentId && n.studentId === s.studentId) || (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama)))
   );
 
   return komponen.filter(c => {
@@ -616,7 +617,6 @@ async function terapkanOtomatis() {
   if (sedangTerapkan ||
       !muat.siswa || !muat.nilai || !muat.remedial || !muat.atur) return;
 
-  const k = kktp();
   const perubahan = [];   // kotak kosong yang akan diisi
   const tandai = [];      // dokumen remedial yang sudah diterapkan
   let jumlahSiswa = 0;
@@ -635,8 +635,8 @@ async function terapkanOtomatis() {
     const target = komponenPerluRemedial(s, kl, mp);
     if (!target.length) continue;
 
-    // Nilai masuk = skor remedial, tidak boleh lebih dari KKTP.
-    const hasil = Math.min(skor, k);
+    // KKTP harus mengikuti kelas + mapel masing-masing, bukan pilihan dropdown saat ini.
+    const hasil = Math.min(skor, kktp(kl, mp));
 
     target.forEach(c => {
       // Pakai dokumen lama jika kotak sudah ada tetapi kosong,
@@ -644,7 +644,7 @@ async function terapkanOtomatis() {
       const ada = nilai.filter(n =>
         n.kelas === kl && n.mapel === mp &&
         n.jenis === c.jenis && n.tp === c.tp &&
-        keyS(n) === keyS(s)
+        ((s.studentId && n.studentId === s.studentId) || (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama)))
       );
       const docId = ada.length
         ? ada[ada.length - 1].id
@@ -653,6 +653,7 @@ async function terapkanOtomatis() {
       perubahan.push({
         id: docId,
         data: {
+          studentId: s.studentId || "",
           kelas: kl,
           mapel: mp,
           jenis: c.jenis,
@@ -706,6 +707,8 @@ async function terapkanOtomatis() {
     $("rMsg").className = "msg-success";
 
   } catch (err) {
+    // Izinkan percobaan ulang setelah kegagalan jaringan/Firestore.
+    tandai.forEach(rid => sudahCoba.delete(rid));
     $("rMsg").textContent = "Gagal menerapkan nilai otomatis: " + err.message;
     $("rMsg").className = "msg-error";
 

@@ -155,6 +155,8 @@ export function buatLaporan(ctx) {
 
   // ID dokumen sama dengan ID remedial: kelas|mapel|nis
   const idDoc = s => [st.kl, st.mp, keyS(s)].map(encodeURIComponent).join("|");
+  const idDocLama = s => [st.kl, st.mp, String(s.nis || s.nama || "")].map(encodeURIComponent).join("|");
+  const idRekap = s => rekapTersimpan[idDoc(s)] ? idDoc(s) : (rekapTersimpan[idDocLama(s)] ? idDocLama(s) : idDoc(s));
 
   /* ---------- perhitungan ---------- */
 
@@ -172,12 +174,13 @@ export function buatLaporan(ctx) {
       const kol = n.jenis + "|" + (n.tp || "");
       kolomMap.set(kol, { kunci: kol, jenis: n.jenis, tp: String(n.tp || "") });
       idx.set(kol + "|" + keyS(n), n.nilai);
+      if (n.nis || n.nama) idx.set(kol + "|" + String(n.nis || n.nama), n.nilai);
     });
     const kolom = [...kolomMap.values()].sort(urutKolom);
     const adaPraktik = kolom.some(c => c.jenis === "Praktik");
 
     const ambil = (c, s) => {
-      const v = idx.get(c.kunci + "|" + keyS(s));
+      const v = idx.get(c.kunci + "|" + keyS(s)) ?? idx.get(c.kunci + "|" + String(s.nis || s.nama || ""));
       if (v !== undefined || !s.nis) return v ?? null;
       // Nilai yang disimpan saat siswa belum punya NIS tercatat atas namanya
       if (sis.some(x => !x.nis && x.nama === s.nama)) return null;
@@ -228,7 +231,7 @@ export function buatLaporan(ctx) {
       let akhir = asli;
 
       // Remedial menaikkan nilai akhir, paling tinggi sebesar KKTP
-      const rem = hasilRem[idDoc(s)]?.nilai ?? null;
+      const rem = (hasilRem[idDocLama(s)] || hasilRem[idDoc(s)])?.nilai ?? null;
       if (akhir != null && rem != null && akhir < kk) akhir = Math.max(akhir, Math.min(rem, kk));
 
       // Belum lengkap: ada kolom berbobot yang diisi siswa lain tetapi kosong untuk siswa ini
@@ -245,6 +248,7 @@ export function buatLaporan(ctx) {
   /* ---------- simpan rekap untuk halaman siswa ---------- */
 
   const dataRekap = (b, kk) => ({
+    studentId: b.s.studentId || "",
     kelas: st.kl,
     mapel: st.mp,
     nis: b.s.nis || "",
@@ -260,7 +264,7 @@ export function buatLaporan(ctx) {
   });
 
   function beda(b, kk) {
-    const lama = rekapTersimpan[idDoc(b.s)];
+    const lama = rekapTersimpan[idRekap(b.s)];
     if (b.akhir == null) return !!lama;
     if (!lama) return true;
     const baru = dataRekap(b, kk);
@@ -272,19 +276,29 @@ export function buatLaporan(ctx) {
     tombol.disabled = true;
     tombol.textContent = "Menyimpan…";
     try {
-      const tugas = [];
+      const tulis = [], hapus = [];
       baris.forEach(b => {
-        const id = idDoc(b.s);
+        const id = idRekap(b.s);
         if (b.akhir == null) {
-          if (rekapTersimpan[id]) tugas.push(() => db.doc("rekap/" + id).delete());
+          if (rekapTersimpan[id]) hapus.push(id);
         } else if (beda(b, kk)) {
-          tugas.push(() => db.doc("rekap/" + id).set({ ...dataRekap(b, kk), diperbarui: Date.now() }));
+          tulis.push({ id, data: { ...dataRekap(b, kk), diperbarui: Date.now() } });
         }
       });
-      for (let i = 0; i < tugas.length; i += 20) {
-        await Promise.all(tugas.slice(i, i + 20).map(f => f()));
+      // Satu batch mengurangi jumlah commit dan mencegah rekap parsial per siswa.
+      const operasi = [...tulis.map(x => ["set", x.id, x.data]), ...hapus.map(id => ["delete", id])];
+      for (let i = 0; i < operasi.length; i += 450) {
+        const batch = db.batch();
+        operasi.slice(i, i + 450).forEach(([jenis, id, data]) => {
+          if (jenis === "set") batch.set("rekap/" + id, data, { merge: true });
+          else batch.delete("rekap/" + id);
+        });
+        await batch.commit();
       }
-      toast(`✓ Rekap ${tugas.length} siswa tersimpan`);
+      // Perbarui cache lokal segera; tidak menunggu snapshot berikutnya.
+      tulis.forEach(x => { rekapTersimpan[x.id] = x.data; });
+      hapus.forEach(id => { delete rekapTersimpan[id]; });
+      toast(`✓ Rekap ${operasi.length} perubahan tersimpan`);
     } catch (e) {
       toast("Gagal menyimpan rekap: " + e.message, true);
       tombol.disabled = false;

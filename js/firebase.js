@@ -1,17 +1,12 @@
-// Koneksi Firebase (Firestore) — SDK modular v9+
-// `db`   : adapter lama (collection/doc/batch) — API SAMA, jadi modul lama tetap jalan,
-//          tetapi di dalamnya sudah hemat: query dipaginasi (limit 100), di-cache, tanpa listener ganda,
-//          batch dipecah otomatis per 500 operasi.
-// `fsdb` : instance Firestore modular, dipakai app.js untuk query baru (where/limit/count).
-
+// Koneksi Firebase — satu adapter kompatibel untuk modul aplikasi.
+// Pembacaan get() dipaginasi dan di-cache; listener identik digabung.
+// Batch menerima path string maupun DocumentReference (API modular Firestore).
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, getDoc, getCountFromServer,
+  collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, getDoc,
   query, where, orderBy, limit, startAfter, documentId, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-// App Check (aktifkan setelah punya site key reCAPTCHA v3):
-// import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC6Nr14ZCfmW2pqyhOWBUfIDYWL8e3pBfg",
@@ -24,35 +19,25 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-
-// Untuk localhost, set self.FIREBASE_APPCHECK_DEBUG_TOKEN = true sebelum baris ini.
-// initializeAppCheck(app, { provider: new ReCaptchaV3Provider("SITE_KEY"), isTokenAutoRefreshEnabled: true });
-
-// Cache offline + multi-tab
 export const fsdb = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
 const fs = fsdb;
 
-/* ---------- pembaca ber-halaman + cache ---------- */
-
-const UKURAN = 100;            // harus <= batas limit di firestore.rules
-const TTL_ADAPTER = 5 * 60 * 1000;
-const cache = new Map();       // kunci -> { t, janji }
-const pendengar = new Map();   // kunci -> { nama, filter, fns:Set }
+const UKURAN = 100;
+const TTL_ADAPTER = 60 * 1000;
+const cache = new Map();
+const pendengar = new Map();
+const semuaPerubahan = new Set();
+const timerSegar = new Map();
 const pembungkus = d => ({ id: d.id, data: () => d.data() });
 
 async function ambilHalaman(nama, filter) {
   const hasil = [];
   let kursor = null;
   for (let h = 0; h < 100; h++) {
-    const q = query(
-      collection(fs, nama),
-      ...filter.map(f => where(f[0], f[1], f[2])),
-      orderBy(documentId()),
-      ...(kursor ? [startAfter(kursor)] : []),
-      limit(UKURAN)
-    );
+    const q = query(collection(fs, nama), ...filter.map(f => where(f[0], f[1], f[2])),
+      orderBy(documentId()), ...(kursor ? [startAfter(kursor)] : []), limit(UKURAN));
     const snap = await getDocs(q);
     snap.docs.forEach(d => hasil.push(pembungkus(d)));
     if (snap.docs.length < UKURAN) break;
@@ -60,108 +45,96 @@ async function ambilHalaman(nama, filter) {
   }
   return { docs: hasil };
 }
-
 const kunci = (nama, filter) => nama + "|" + JSON.stringify(filter);
-
-function muatDocs(nama, filter, paksa) {
-  const k = kunci(nama, filter);
-  const c = cache.get(k);
+function muatDocs(nama, filter, paksa = false) {
+  const key = kunci(nama, filter), c = cache.get(key);
   if (!paksa && c && Date.now() - c.t < TTL_ADAPTER) return c.janji;
   const janji = ambilHalaman(nama, filter);
-  cache.set(k, { t: Date.now(), janji });
-  janji.catch(() => cache.delete(k));
+  cache.set(key, { t: Date.now(), janji });
+  janji.catch(() => cache.delete(key));
   return janji;
 }
-
 function bersihCache(nama) {
-  [...cache.keys()].filter(k => k.startsWith(nama + "|")).forEach(k => cache.delete(k));
+  for (const key of cache.keys()) if (key.startsWith(nama + "|")) cache.delete(key);
 }
-
-const semuaPerubahan = new Set(); // callback (nama, jenis) untuk app.js
-let timerSegar = new Map();
-
-// Setelah ada penulisan lewat adapter: hapus cache, beri tahu app.js, dan
-// segarkan pendengar yang terdaftar (digabung 2 detik agar tidak boros read).
 function saatTulis(nama, jenis) {
   bersihCache(nama);
-  semuaPerubahan.forEach(f => f(nama, jenis));
+  semuaPerubahan.forEach(fn => { try { fn(nama, jenis); } catch (e) { console.error(e); } });
   clearTimeout(timerSegar.get(nama));
   timerSegar.set(nama, setTimeout(() => {
-    pendengar.forEach((p, k) => {
+    pendengar.forEach(p => {
       if (p.nama !== nama) return;
-      muatDocs(p.nama, p.filter, true).then(r => p.fns.forEach(fn => fn.next(r))).catch(e => p.fns.forEach(fn => fn.err && fn.err(e)));
+      muatDocs(p.nama, p.filter, true)
+        .then(r => p.fns.forEach(fn => fn.next(r)))
+        .catch(e => p.fns.forEach(fn => fn.err?.(e)));
     });
-  }, 2000));
+  }, 250));
 }
-
+function pathDokumen(refOrPath) {
+  if (typeof refOrPath === "string") {
+    const parts = refOrPath.split("/").filter(Boolean);
+    if (parts.length !== 2) throw new Error("Path dokumen harus berbentuk koleksi/id: " + refOrPath);
+    return doc(fs, parts[0], parts[1]);
+  }
+  if (refOrPath && typeof refOrPath.path === "string") return refOrPath;
+  if (refOrPath?.ref && typeof refOrPath.ref.path === "string") return refOrPath.ref;
+  throw new Error("Referensi dokumen tidak valid.");
+}
+function bungkusDoc(ref, nama) {
+  return {
+    ref,
+    set: async (data, opt) => { await setDoc(ref, data, opt || {}); saatTulis(nama, "set"); },
+    delete: async () => { await deleteDoc(ref); saatTulis(nama, "delete"); },
+    get: () => getDoc(ref)
+  };
+}
 function bangunQuery(nama, filter) {
   return {
-    where: (f, op, v) => bangunQuery(nama, [...filter, [f, op, v]]),
-
-    // Tidak lagi realtime: satu kali baca ber-halaman (di-cache, dedupe),
-    // lalu disegarkan otomatis setelah ada penulisan lewat adapter ini.
+    where: (field, op, value) => bangunQuery(nama, [...filter, [field, op, value]]),
+    doc: id => bungkusDoc(doc(fs, nama, String(id)), nama),
     onSnapshot: (next, err) => {
-      const k = kunci(nama, filter);
-      let p = pendengar.get(k);
-      if (!p) pendengar.set(k, (p = { nama, filter, fns: new Set() }));
+      const key = kunci(nama, filter);
+      let p = pendengar.get(key);
+      if (!p) pendengar.set(key, p = { nama, filter, fns: new Set() });
       const fn = { next, err };
       p.fns.add(fn);
-      muatDocs(nama, filter).then(next).catch(e => err && err(e));
-      return () => { // unsubscribe
-        p.fns.delete(fn);
-        if (!p.fns.size) pendengar.delete(k);
-      };
+      muatDocs(nama, filter).then(next).catch(e => err?.(e));
+      return () => { p.fns.delete(fn); if (!p.fns.size) pendengar.delete(key); };
     },
-
     get: () => muatDocs(nama, filter)
   };
 }
 
-/* ---------- ADAPTER (API lama dipertahankan) ---------- */
-
 export const db = {
   collection: nama => bangunQuery(nama, []),
-
+  doc: path => {
+    const ref = pathDokumen(path);
+    return bungkusDoc(ref, ref.parent.id);
+  },
   batch: () => {
     const ops = [];
     return {
-      set: (path, data, opt) => { ops.push(["set", path, data, opt]); },
-      delete: path => { ops.push(["delete", path]); },
-      // dipecah otomatis per 500 operasi (batas Firestore)
+      set: (refOrPath, data, opt) => { ops.push(["set", pathDokumen(refOrPath), data, opt]); },
+      delete: refOrPath => { ops.push(["delete", pathDokumen(refOrPath)]); },
       commit: async () => {
-        for (let i = 0; i < ops.length; i += 500) {
-          const b = writeBatch(fs);
-          ops.slice(i, i + 500).forEach(([jenis, path, data, opt]) => {
-            const [k, id] = path.split("/");
-            if (jenis === "set") b.set(doc(fs, k, id), data, opt || {});
-            else b.delete(doc(fs, k, id));
+        for (let i = 0; i < ops.length; i += 450) {
+          const batch = writeBatch(fs);
+          ops.slice(i, i + 450).forEach(([kind, ref, data, opt]) => {
+            if (kind === "set") batch.set(ref, data, opt || {});
+            else batch.delete(ref);
           });
-          await b.commit();
+          await batch.commit();
         }
-        new Set(ops.map(o => o[1].split("/")[0])).forEach(n => saatTulis(n, "batch"));
+        [...new Set(ops.map(([, ref]) => ref.parent.id))].forEach(n => saatTulis(n, "batch"));
       }
     };
   },
-
-  doc: path => {
-    const [kol, id] = path.split("/");
-    const ref = doc(fs, kol, id);
-    return {
-      set: async (data, opt) => { await setDoc(ref, data, opt || {}); saatTulis(kol, "set"); },
-      delete: async () => { await deleteDoc(ref); saatTulis(kol, "delete"); },
-      get: async () => getDoc(ref)
-    };
-  },
-
-  // dipakai app.js
   bersihCache,
-  saatBerubah: fn => semuaPerubahan.add(fn)
+  saatBerubah: fn => { semuaPerubahan.add(fn); return () => semuaPerubahan.delete(fn); }
 };
-
 export const stamp = () => serverTimestamp();
-
 export {
-  collection, doc, getDoc, getDocs, getCountFromServer, onSnapshot,
-  query, where, orderBy, limit, startAfter, documentId, writeBatch, serverTimestamp
+  collection, doc, getDoc, getDocs, onSnapshot, query, where, orderBy,
+  limit, startAfter, documentId, writeBatch, serverTimestamp
 };
 export default app;

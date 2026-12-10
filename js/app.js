@@ -66,7 +66,19 @@ const slug = s =>
     .replace(/^_|_$/g, "")
     .slice(0, 60);
 
-const keyS = s => String(s.nis || s.nama || "");
+const keyS = s => String(s.studentId || s.nis || s.nama || "");
+
+// Identitas permanen siswa. NIS/nama tetap disimpan sebagai data tampilan,
+// tetapi tidak lagi menjadi kunci utama hubungan antarkoleksi.
+function buatStudentId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "sid-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+const studentId = s => s?.studentId || buatStudentId();
+const cocokSiswa = (a, b) => a?.studentId && b?.studentId
+  ? a.studentId === b.studentId
+  : !!(a && b && (a.nis && b.nis ? String(a.nis) === String(b.nis) :
+      String(a.nama || "").trim().toLowerCase() === String(b.nama || "").trim().toLowerCase() && a.kelas === b.kelas));
 
 let timerToast;
 function toast(teks, galat) {
@@ -84,11 +96,12 @@ function toast(teks, galat) {
 /* ---------- database ---------- */
 
 async function tulis(col, items, prog) {
-  for (let i = 0; i < items.length; i += 20) {
-    await Promise.all(
-      items.slice(i, i + 20).map(x => db.doc(col + "/" + x.id).set(x.d))
-    );
-    if (prog) prog(Math.min(i + 20, items.length), items.length);
+  // Satu commit batch per maksimal 450 nilai, bukan satu commit per siswa.
+  for (let i = 0; i < items.length; i += 450) {
+    const batch = db.batch();
+    items.slice(i, i + 450).forEach(x => batch.set(col + "/" + x.id, x.d, { merge: true }));
+    await batch.commit();
+    if (prog) prog(Math.min(i + 450, items.length), items.length);
   }
 }
 
@@ -242,7 +255,7 @@ const kelasList = () =>
 
 // Modul Koreksi LJK (js/ljk.js) menerima helper dari berkas ini.
 const rLjk = buatLjk({
-  $, esc, slug, keyS, toast, tulis,
+  $, esc, slug, keyS, studentId, cocokSiswa, toast, tulis,
   daftarMapel: DAFTAR_MAPEL,
   siswa: () => siswa,
   nilai: () => nilai,
@@ -262,7 +275,7 @@ const rNilai = buatNilai({
 
 // Modul Rekap Nilai, Nilai Akhir, Ketuntasan (js/laporan.js)
 const laporan = buatLaporan({
-  $, esc, slug, keyS, toast, st,
+  $, esc, slug, keyS, studentId, cocokSiswa, toast, st, db,
   daftarMapel: DAFTAR_MAPEL,
   siswa: () => siswa,
   nilai: () => nilai,
@@ -271,7 +284,7 @@ const laporan = buatLaporan({
 
 // Modul Data Siswa & impor (js/datasiswa.js)
 const rSiswa = buatDataSiswa({
-  $, esc, slug, toast, st, db, stamp, kelasList,
+  $, esc, slug, studentId, toast, st, db, stamp, kelasList,
   koleksi: KOLEKSI,
   siswa: () => siswa,
   nilai: () => nilai

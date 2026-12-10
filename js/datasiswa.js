@@ -24,7 +24,7 @@ function idUnik(dasar, terpakai) {
 }
 
 export function buatDataSiswa(ctx) {
-  const { $, esc, slug, toast, st, db, stamp, kelasList } = ctx;
+  const { $, esc, slug, studentId, toast, st, db, stamp, kelasList } = ctx;
 
   // ID dokumen: NIS bila ada, jika tidak dibuat dari kelas + nama
   const idSiswa = r => r.nis || "tanpa_nis_" + slug(r.kelas + "_" + r.nama);
@@ -237,18 +237,21 @@ export function buatDataSiswa(ctx) {
 
       // Susun daftar tulis: siswa baru, diperbarui, atau tidak berubah
       const antrian = [];
+      const sinkronNilai = new Map();
+      const perluRekap = [];
       let baru = 0, diperbarui = 0, tetap = 0;
       const terpakai = new Set(snap.docs.map(d => d.id));
 
       sah.forEach((rec, kunci) => {
         let ada = rec.nis ? petaNis.get(rec.nis) : undefined;
-        const isi = { ...rec };
+        const isi = { ...rec, studentId: ada?.d?.studentId || studentId() };
 
         // Cocokkan lewat kelas + nama bila salah satu pihak belum punya NIS
         if (!ada) {
           const mirip = petaNama.get(kunciNama(rec.kelas, rec.nama));
           if (mirip && (!rec.nis || !mirip.nis)) {
             ada = mirip;
+            isi.studentId = mirip.d.studentId || isi.studentId;
             delete isi.nama; // nama dipertahankan agar nilai lama tetap terhubung
           }
         }
@@ -256,7 +259,7 @@ export function buatDataSiswa(ctx) {
         if (!ada) {
           const id = idUnik(kunci, terpakai);
           terpakai.add(id);
-          antrian.push({ id, data: rec });
+          antrian.push({ id, data: { ...rec, studentId: studentId() } });
           baru++;
           return;
         }
@@ -271,6 +274,23 @@ export function buatDataSiswa(ctx) {
 
         const perubahan = {};
         beda.forEach(k => (perubahan[k] = isi[k]));
+
+        // Jika identitas berubah, perbarui salinan identitas pada nilai mentah.
+        // Kelas nilai lama sengaja tidak dipindah agar riwayat penilaian tetap utuh.
+        if (beda.includes("nis") || beda.includes("nama")) {
+          perluRekap.push({ lama: ada.d, baru: { ...ada.d, ...isi } });
+          const nisLama = rapikan(ada.d.nis || ada.nis || "");
+          ctx.nilai().forEach(n => {
+            const terkait = (ada.d.studentId && n.studentId === ada.d.studentId) || (nisLama
+              ? n.nis === nisLama || (!n.nis && n.nama === ada.d.nama && n.kelas === ada.d.kelas)
+              : (!n.nis && n.nama === ada.d.nama && n.kelas === ada.d.kelas));
+            if (terkait) sinkronNilai.set(n.id, {
+              studentId: ada.d.studentId || isi.studentId,
+              nis: isi.nis ?? ada.d.nis ?? "",
+              nama: isi.nama ?? ada.d.nama ?? ""
+            });
+          });
+        }
 
         // Simpan riwayat bila siswa pindah kelas
         if (perubahan.kelas && rapikan(ada.d.kelas) && rapikan(perubahan.kelas) !== rapikan(ada.d.kelas)) {
@@ -303,15 +323,35 @@ export function buatDataSiswa(ctx) {
       );
       if (!ok) return;
 
-      // Simpan per batch (maks 500 operasi, dipakai 400)
-      tahap = "menyimpan ke Firestore";
-      for (let i = 0; i < antrian.length; i += 400) {
-        const batch = db.batch();
-        antrian.slice(i, i + 400).forEach(({ id, data }) => {
-          // Adapter db.batch().set (firebase.js) menerima path string "koleksi/id"
-          batch.set(ctx.koleksi + "/" + id, { ...data, diperbaruiPada: stamp() }, { merge: true });
+      // Sinkronkan identitas pada dokumen rekap yang terkait saja (query terarah).
+      const sinkronRekap = new Map();
+      await Promise.all(perluRekap.map(async ({ lama, baru: dataBaru }) => {
+        const field = lama.nis ? "nis" : "nama";
+        const value = lama.nis || lama.nama;
+        if (!value) return;
+        const snap = await db.collection("rekap").where(field, "==", value).get();
+        snap.docs.forEach(d => {
+          const r = d.data();
+          if (!lama.nis && r.kelas !== lama.kelas) return;
+          const oldKey = String(lama.nis || lama.nama || "");
+          const newKey = String(dataBaru.nis || dataBaru.nama || "");
+          const id = oldKey === newKey ? d.id : [r.kelas, r.mapel, newKey].map(encodeURIComponent).join("|");
+          sinkronRekap.set(id, { ...r, studentId: dataBaru.studentId || lama.studentId || "", nis: dataBaru.nis || "", nama: dataBaru.nama || "" });
         });
-        infoImpor("Menyimpan " + Math.min(i + 400, antrian.length) + "/" + antrian.length + "…");
+      }));
+
+      // Simpan data siswa, identitas nilai, dan rekap dalam batch.
+      // Skor tidak ditulis ulang; hanya nis/nama yang berubah.
+      tahap = "menyimpan ke Firestore";
+      const operasi = [
+        ...antrian.map(({ id, data }) => ({ path: ctx.koleksi + "/" + id, data: { ...data, diperbaruiPada: stamp() } })),
+        ...[...sinkronNilai.entries()].map(([id, data]) => ({ path: "nilai/" + id, data })),
+        ...[...sinkronRekap.entries()].map(([id, data]) => ({ path: "rekap/" + id, data }))
+      ];
+      for (let i = 0; i < operasi.length; i += 450) {
+        const batch = db.batch();
+        operasi.slice(i, i + 450).forEach(x => batch.set(x.path, x.data, { merge: true }));
+        infoImpor("Menyimpan " + Math.min(i + 450, operasi.length) + "/" + operasi.length + " operasi…");
         await batch.commit();
       }
 
@@ -610,9 +650,9 @@ export function buatDataSiswa(ctx) {
       x => x.id !== s.id && !x.nis && x.nama === s.nama && x.kelas === s.kelas
     );
     return ctx.nilai().filter(n =>
-      n.nis
+      (s.studentId && n.studentId === s.studentId) || (n.nis
         ? n.nis === s.nis
-        : !namaGanda && n.nama === s.nama && kelasnya.has(n.kelas)
+        : !namaGanda && n.nama === s.nama && kelasnya.has(n.kelas))
     );
   }
 
@@ -628,7 +668,7 @@ export function buatDataSiswa(ctx) {
     if (nama.length < 2) return { galat: "Nama lengkap wajib diisi." };
     if (!kelas) return { galat: "Kelas wajib diisi." };
 
-    const data = { nis, nama, kelas, jk: isian.jk };
+    const data = { nis, nama, kelas, jk: isian.jk, studentId: asal?.studentId || "" };
     const samaNama = s => kunciNama(s.kelas, s.nama) === kunciNama(kelas, nama);
 
     // Saat menambah: bila sudah terdaftar, perbarui data yang ada
@@ -649,6 +689,8 @@ export function buatDataSiswa(ctx) {
       if (!(nis && String(lama.nis || "") === nis)) data.nama = lama.nama; // jaga kaitan nilai lama
     }
 
+    if (lama) data.studentId = lama.studentId || studentId();
+    else data.studentId = studentId();
     const beda = lama ? Object.keys(data).filter(k => String(lama[k] ?? "") !== data[k]) : [];
     const terkait = lama && (beda.includes("nama") || beda.includes("nis")) ? nilaiTerkait(lama) : [];
     return { data, lama, beda, terkait };
@@ -664,10 +706,31 @@ export function buatDataSiswa(ctx) {
         ubah.riwayatKelas = [...(lama.riwayatKelas || []), { kelas: lama.kelas, sampai: hariIni() }];
       }
       tulisan.push([ctx.koleksi + "/" + lama.id, ubah]);
-      terkait.forEach(n => tulisan.push(["nilai/" + n.id, { nis: data.nis, nama: data.nama }]));
+      terkait.forEach(n => tulisan.push(["nilai/" + n.id, { studentId: lama.studentId || studentId(), nis: data.nis, nama: data.nama }]));
+      if (beda.includes("nama") || beda.includes("nis")) {
+        let snapRekap = { docs: [] };
+        if (lama.nis) snapRekap = await db.collection("rekap").where("nis", "==", lama.nis).get();
+        else if (lama.nama) snapRekap = await db.collection("rekap").where("nama", "==", lama.nama).get();
+        snapRekap.docs.forEach(d => {
+          const r = d.data();
+          // Pastikan dokumen memang milik siswa ini, bukan siswa senama.
+          if (lama.nis ? r.nis === lama.nis : (r.nama === lama.nama && r.kelas === lama.kelas)) {
+            const kunciLama = String(lama.nis || lama.nama || "");
+            const kunciBaru = String(data.nis || data.nama || "");
+            if (kunciLama !== kunciBaru) {
+              // Rekap memakai ID berbasis identitas siswa. Buat ID baru agar
+              // pencarian dengan NIS/nama terbaru tetap menemukan rekapnya.
+              const idBaru = [r.kelas, r.mapel, kunciBaru].map(encodeURIComponent).join("|");
+              tulisan.push(["rekap/" + idBaru, { ...r, studentId: lama.studentId || studentId(), nis: data.nis, nama: data.nama }]);
+            } else {
+              tulisan.push(["rekap/" + d.id, { studentId: lama.studentId || studentId(), nis: data.nis, nama: data.nama }]);
+            }
+          }
+        });
+      }
     } else {
       const id = idUnik(idSiswa(data), new Set(ctx.siswa().map(s => s.id)));
-      tulisan.push([ctx.koleksi + "/" + id, data]);
+      tulisan.push([ctx.koleksi + "/" + id, { ...data, studentId: data.studentId || studentId() }]);
     }
 
     for (let i = 0; i < tulisan.length; i += 400) {

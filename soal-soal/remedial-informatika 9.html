@@ -181,7 +181,9 @@ const DUR=90*60,KEY='ujian-informatika-kelas9-v1',HOME_URL='../index.html';
 let endAt=0,tick=null,running=false;
 
 /* ===== Pengiriman nilai remedial (hanya jika ada ?r=kelas|mapel) ===== */
-const id=new URLSearchParams(location.search).get('r');
+const params=new URLSearchParams(location.search);
+const id=params.get('r');
+const studentId=params.get('sid') || '';
 const TKEY='terkirim:'+(id||'');          // penanda lokal: nilai sudah tercatat (hemat read)
 let sudah=false,tersimpan=false,percobaan=0;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
@@ -231,7 +233,7 @@ async function kirim(skor){
   if(lama){
    tersimpan=true;lsSet(TKEY,String(lama.nilai));
    return pesan('Nilai remedial sudah tercatat sebelumnya ('+lama.nilai+').')}
-  await ref.set({kelas,mapel,nilai:n,diubah:Date.now()});   // 1 write
+  await ref.set({studentId,kelas,mapel,nilai:n,diubah:Date.now()});   // 1 write
   tersimpan=true;lsSet(TKEY,String(n));
   pesan('Nilai remedial tersimpan: '+n);
  }catch(e){

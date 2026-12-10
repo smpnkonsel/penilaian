@@ -230,12 +230,12 @@ export function buatLjk(c){
   async function simpan(){
     const T=TUJUAN.find(x=>x.k===S.tj),kun=kunciArr(),sis=siswaKelas(),{siap}=siapSimpan();
     const lama=new Map();
-    c.nilai().filter(n=>S.kls.includes(n.kelas)&&n.mapel===S.mp&&n.jenis===T.jenis&&(n.tp||"")===T.tp).forEach(n=>lama.set(n.kelas+"|"+keyS(n),n));
+    c.nilai().filter(n=>S.kls.includes(n.kelas)&&n.mapel===S.mp&&n.jenis===T.jenis&&(n.tp||"")===T.tp).forEach(n=>{lama.set(n.kelas+"|"+keyS(n),n);if(n.nis||n.nama)lama.set(n.kelas+"|"+String(n.nis||n.nama),n)});
     const items=[],pakai=new Set();let timpa=0;
     for(const r of siap){const s=sis.find(x=>x.id===r.sid);if(!s)continue;
       const o=lama.get(s.kelas+"|"+keyS(s));if(o&&o.nilai!=null)timpa++;
       items.push({id:o?o.id:["n",slug(s.kelas),slug(S.mp),T.cid,slug(keyS(s))].join("_"),
-        d:{kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:hitung(r,kun).s}});pakai.add(r)}
+        d:{studentId:s.studentId||"",kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:hitung(r,kun).s}});pakai.add(r)}
     if(!items.length)return;
     if(timpa&&!confirm(timpa+" siswa sudah punya nilai "+T.k+". Timpa dengan hasil pindai?"))return;
     const b=$("lsv");if(b)b.disabled=true;
@@ -320,13 +320,13 @@ export function buatLjk(c){
     const kepala=()=>{head.textContent="Kelas "+kelasTeks()+" · "+simpanN+" siswa tersimpan"};
     const tutup=()=>{jalan=false;stream.getTracks().forEach(t=>t.stop());ov.remove()};
     ov.querySelector("#kx").onclick=tutup;
-    const lamaNilai=s=>c.nilai().find(n=>n.kelas===s.kelas&&n.mapel===S.mp&&n.jenis===T.jenis&&(n.tp||"")===T.tp&&keyS(n)===keyS(s));
+    const lamaNilai=s=>c.nilai().find(n=>n.kelas===s.kelas&&n.mapel===S.mp&&n.jenis===T.jenis&&(n.tp||"")===T.tp&&((s.studentId&&n.studentId===s.studentId)||keyS(n)===keyS(s)||String(n.nis||n.nama||"")===String(s.nis||s.nama||"")));
 
     // Simpan nilai satu siswa, lalu tandai lembar ini sudah diproses.
     async function simpanSiswa(s,h){
       const o=lamaNilai(s);
       await c.tulis("nilai",[{id:o?o.id:["n",slug(s.kelas),slug(S.mp),T.cid,slug(keyS(s))].join("_"),
-        d:{kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:h.s}}]);
+        d:{studentId:s.studentId||"",kelas:s.kelas,mapel:S.mp,jenis:T.jenis,tp:T.tp,nis:s.nis||"",nama:s.nama,nilai:h.s}}]);
       simpanN++;sudah.add(s.id);ab={absen:beku.absen,key:ttd(beku)}}
     function selesai(s,h){
       tutupModal();beku=null;last="";cnt=0;kosong=0;kepala();

@@ -49,6 +49,7 @@ function link(mp) {
   if (!f) return safeUrl(cfg.mapel?.[mp]) || safeUrl(cfg.umum);
   const u = new URL("soal-soal/" + encodeURIComponent(f), location.href);
   u.searchParams.set("r", idRem(cur, mp));
+  if (cur.studentId) u.searchParams.set("sid", cur.studentId);
   return u.href;
 }
 const tombol = mp => `<a class="btn" href="${esc(link(mp))}" target="_blank" rel="noopener">📝 Kerjakan Remedial</a>`;
@@ -223,7 +224,7 @@ document.addEventListener("visibilitychange", async () => {
   $("msg").textContent = "Memuat data…";
   try {
     [siswa, cfg] = await Promise.all([
-      cached("c_siswa", 6 * 3600e3, async () =>
+      cached("c_siswa", 60 * 1000, async () =>
         (await db.collection("sagu_siswa").get()).docs.map(x => {
           const d = x.data();
           return { nis: d.nis, nama: d.nama, kelas: d.kelas };

@@ -330,7 +330,7 @@ export function buatNilai(ctx) {
     recs.forEach(n => idx.set(`${n.jenis}|${n.tp || ""}|${keyS(n)}`, n));
     const cariLama = (c, s) => {
       const awal = `${c.jenis}|${c.tp}|`;
-      const cocok = idx.get(awal + keyS(s));
+      const cocok = idx.get(awal + keyS(s)) || idx.get(awal + String(s.nis || s.nama || ""));
       if (cocok || !s.nis) return cocok;
       // Nilai yang disimpan saat siswa belum punya NIS tercatat atas namanya
       if (sis.some(x => !x.nis && x.nama === s.nama)) return undefined;
@@ -631,7 +631,7 @@ export function buatNilai(ctx) {
         if (sebelum !== "") rincian.push(`${s.nama} · ${c.tp || c.jenis}: ${sebelum} → ${n}`);
         items.push({
           id: lama ? lama.id : idBebas(nid(c, s)),
-          d: { kelas: st.kl, mapel: st.mp, jenis: c.jenis, tp: c.tp, nis: s.nis || "", nama: s.nama, nilai: n }
+          d: { studentId: s.studentId || "", kelas: st.kl, mapel: st.mp, jenis: c.jenis, tp: c.tp, nis: s.nis || "", nama: s.nama, nilai: n }
         });
       }
 

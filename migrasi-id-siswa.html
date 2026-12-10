@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title> migrasi ID Siswa | APK Penilaian</title>
+  <style>
+    :root{font-family:Inter,system-ui,Arial,sans-serif;color:#172b45;background:#f3f6fa}*{box-sizing:border-box}body{margin:0;padding:28px 16px}.wrap{max-width:850px;margin:auto}.card{background:#fff;border:1px solid #e1e8f0;border-radius:16px;padding:22px;margin:14px 0;box-shadow:0 8px 25px #17365d0b}h1{font-size:24px;margin:0 0 8px}.muted{color:#64748b;line-height:1.6}.warn{background:#fff7e8;border:1px solid #f4d69a;color:#80540b;padding:13px;border-radius:10px;line-height:1.55}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f5f8fc;padding:14px;border-radius:10px}.stat b{display:block;font-size:25px}.stat span{font-size:12px;color:#64748b}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:9px;padding:12px 16px;font-weight:700;cursor:pointer;background:#0b2b4d;color:white}button.secondary{background:#e8eef5;color:#243b53}button:disabled{opacity:.5;cursor:not-allowed}#msg{white-space:pre-wrap;font-size:14px;line-height:1.55}.ok{color:#087443}.err{color:#b42318}@media(max-width:560px){.stats{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body><main class="wrap">
+  <section class="card"><h1>Migrasi Identitas Permanen Siswa</h1><p class="muted">Alat ini menambahkan <b>studentId</b> ke data siswa dan menghubungkan dokumen nilai, rekap, serta remedial yang dapat dicocokkan dengan aman. ID dokumen lama tidak diubah dan tidak ada nilai yang dihapus.</p>
+  <div class="warn"><b>Sebelum menjalankan:</b> buat cadangan Firestore terlebih dahulu. Pastikan hanya admin sekolah yang dapat membuka alat ini. Aturan Firestore proyek saat ini perlu diamankan dengan Firebase Authentication sebelum halaman migrasi dipublikasikan. Jangan jalankan bersamaan dengan proses input nilai atau impor siswa.</div>
+  <div class="actions"><button id="preview">1. Periksa & buat pratinjau</button><button id="apply" disabled>2. Terapkan migrasi aman</button></div>
+  </section>
+  <section class="card"><h2>Hasil pemeriksaan</h2><div class="stats" id="stats"><div class="stat"><b>—</b><span>Siswa perlu ID</span></div><div class="stat"><b>—</b><span>Dokumen tertaut</span></div><div class="stat"><b>—</b><span>Dokumen ambigu</span></div></div><p id="msg" class="muted">Belum ada pemeriksaan. Tekan tombol pratinjau untuk membaca data.</p></section>
+</main>
+<script type="module">
+import { db } from './js/firebase.js';
+const $=id=>document.getElementById(id); let rencana=null;
+const norm=v=>String(v??'').trim().toLowerCase();
+const uuid=()=>globalThis.crypto?.randomUUID?.()||('sid-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+const data=async c=>(await db.collection(c).get()).docs.map(d=>({id:d.id,...d.data()}));
+function cocok(doc, siswa){
+  if(doc.studentId) return siswa.find(s=>s.studentId===doc.studentId)||null;
+  const nis=String(doc.nis||'').trim();
+  if(nis){const a=siswa.filter(s=>String(s.nis||'').trim()===nis);return a.length===1?a[0]:null;}
+  const nama=norm(doc.nama), kelas=norm(doc.kelas);
+  if(!nama||!kelas)return null;
+  const a=siswa.filter(s=>norm(s.nama)===nama&&norm(s.kelas)===kelas);
+  return a.length===1?a[0]:null;
+}
+async function preview(){
+  $('preview').disabled=true;$('apply').disabled=true;$('msg').textContent='Membaca koleksi siswa, nilai, rekap, dan remedial…';
+  try{
+    const [rawS, nilai, rekap, remedial]=await Promise.all([data('sagu_siswa'),data('nilai'),data('rekap'),data('remedial')]);
+    const siswa=rawS.map(s=>({...s,studentId:s.studentId||uuid()}));
+    const ops=[];let ambigu=0,orphan=0,terkait=0;
+    rawS.forEach((s,i)=>{if(!s.studentId)ops.push({path:'sagu_siswa/'+s.id,data:{studentId:siswa[i].studentId}})});
+    const semua=[...nilai.map(d=>({col:'nilai',d})),...rekap.map(d=>({col:'rekap',d})),...remedial.map(d=>({col:'remedial',d}))];
+    for(const {col,d} of semua){
+      if(d.studentId)continue;
+      let target=cocok(d,siswa);
+      if(!target&&col==='remedial'){
+        const parts=d.id.split('|').map(x=>{try{return decodeURIComponent(x)}catch{return x}});
+        const tail=parts.at(-1)||'';
+        const byNis=siswa.filter(s=>s.nis&&String(s.nis)===tail);
+        if(byNis.length===1)target=byNis[0];
+        else if(byNis.length>1)ambigu++;
+        else if(parts.length>=3){const kl=norm(parts[0]),nama=norm(d.nama);const byClass=siswa.filter(s=>norm(s.kelas)===kl&&nama&&norm(s.nama)===nama);if(byClass.length===1)target=byClass[0];else if(byClass.length>1)ambigu++;}
+      }
+      if(target){ops.push({path:col+'/'+d.id,data:{studentId:target.studentId}});terkait++;}
+      else if(d.nis||d.nama||col==='remedial') {ambigu++;}
+      else orphan++;
+    }
+    rencana={ops,counts:{siswa:rawS.filter(s=>!s.studentId).length,terkait,ambigu,orphan}};
+    $('stats').innerHTML=`<div class="stat"><b>${rencana.counts.siswa}</b><span>Siswa perlu ID</span></div><div class="stat"><b>${terkait}</b><span>Dokumen tertaut</span></div><div class="stat"><b>${ambigu}</b><span>Dokumen perlu pemeriksaan manual</span></div>`;
+    $('msg').textContent=`Pratinjau selesai. Total ${ops.length} pembaruan aman disiapkan. ${orphan} dokumen tanpa identitas yang dapat dipakai dilewati. Dokumen ambigu/orphan tidak akan diubah. Tidak ada penulisan yang dilakukan pada tahap ini.`;
+    $('apply').disabled=!ops.length;
+  }catch(e){$('msg').textContent='Gagal membuat pratinjau: '+(e.code||e.message);$('msg').className='err';}
+  finally{$('preview').disabled=false;}
+}
+async function apply(){
+  if(!rencana?.ops?.length)return;
+  const n=rencana.ops.length;
+  if(!confirm(`Terapkan ${n} pembaruan studentId? Operasi hanya menambahkan field studentId, tidak menghapus atau mengubah nilai.`))return;
+  $('apply').disabled=true;$('preview').disabled=true;
+  try{for(let i=0;i<n;i+=450){const b=db.batch();rencana.ops.slice(i,i+450).forEach(x=>b.set(x.path,x.data,{merge:true}));await b.commit();$('msg').textContent=`Migrasi berjalan: ${Math.min(i+450,n)} dari ${n} pembaruan tersimpan…`;}
+    $('msg').textContent=`Selesai. ${n} pembaruan studentId berhasil dikirim. Jalankan pratinjau sekali lagi untuk memastikan tidak ada dokumen tertaut yang tertinggal.`;$('msg').className='ok';rencana=null;
+  }catch(e){$('msg').textContent='Migrasi terhenti setelah sebagian batch tersimpan. Tidak ada data yang dihapus. Buat pratinjau ulang untuk melanjutkan dengan aman. Detail: '+(e.code||e.message);$('msg').className='err';}
+  finally{$('preview').disabled=false;}
+}
+$('preview').onclick=preview;$('apply').onclick=apply;
+</script></body></html>

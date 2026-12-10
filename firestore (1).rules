@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /sagu_siswa/{id} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if false;
+    }
+    match /rekap/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 100;
+      allow create, update: if true;
+      allow delete: if false;
+    }
+    match /remedial/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 100;
+      allow create, update: if true;
+      allow delete: if false;
+    }
+    match /nilai/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 100;
+      allow create, update: if true;
+      allow delete: if false;
+    }
+    match /pengaturan/{id} {
+      allow read, write: if true;
+    }
+  }
+}
