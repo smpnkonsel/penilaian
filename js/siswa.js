@@ -31,6 +31,19 @@ async function cached(key, ttl, fetcher) {
   return v;
 }
 
+
+// Baca satu dokumen. Memakai db.doc().get bila ada; bila firebase.js di server masih versi lama
+// (tanpa get), pakai Firestore modular langsung dari instance yang sama.
+async function bacaDoc(path) {
+  const r = db.doc(path);
+  if (typeof r.get === "function") return r.get();
+  const [{ default: app }, { getFirestore, doc, getDoc }] = await Promise.all([
+    import("./firebase.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+  ]);
+  return getDoc(doc(getFirestore(app), ...path.split("/")));
+}
+
 function link(mp) {
   const f = cfg.soal?.[cur.kelas + "|" + mp];
   if (!f) return safeUrl(cfg.mapel?.[mp]) || safeUrl(cfg.umum);
@@ -143,7 +156,7 @@ async function ambilRem(s) {
       return d.kelas === s.kelas && asli != null && asli < (Number(d.kktp) || Number(cfg.kktp) || 75);
     })
     .map(d => idRem(s, d.mapel));
-  const docs = await Promise.all(ids.map(id => db.doc("remedial/" + id).get()));
+  const docs = await Promise.all(ids.map(id => bacaDoc("remedial/" + id)));
   hasilRem = {};
   docs.forEach(d => { if (d.exists()) hasilRem[d.id] = d.data(); });
 }
@@ -216,7 +229,7 @@ document.addEventListener("visibilitychange", async () => {
           return { nis: d.nis, nama: d.nama, kelas: d.kelas };
         })),
       cached("c_cfg", 3600e3, async () => {
-        const d = await db.doc("pengaturan/remedial").get();
+        const d = await bacaDoc("pengaturan/remedial");
         return d.exists() ? d.data() : {};
       })
     ]);
