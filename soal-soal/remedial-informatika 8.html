@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ujian Informatika Kelas 8 — KW Learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F0F2F5;--panel:#fff;--ink:#1B2430;--soft:#5B6473;--navy:#0F3D63;--deep:#0A2B48;--gold:#D79A2C;--line:#DDE2E8;
+--sedang:#2E86AB;--sedang-bg:#EAF3F8;--sulit:#C9642A;--sulit-bg:#FBEEE4;--hots:#7B4FA6;--hots-bg:#F1EAF8;--olimpiade:#B23A48;--olimpiade-bg:#FAEBEC;
+--ok:#2F9E5B;--ok-bg:#E7F5EC;--no:#C0392B;--no-bg:#FBEBE9;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);overscroll-behavior-y:none}
+body{color:var(--ink);font-family:'Public Sans',system-ui,sans-serif;line-height:1.5;overflow:hidden}
+h2,h3{font-family:'Fraunces',Georgia,serif;margin:0}button{font-family:inherit}
+.app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{flex:none;background:linear-gradient(120deg,var(--navy),var(--deep) 65%,#0C3452);color:#F4F1E8;padding:10px 26px 0}
+.row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.hl{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.logo{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--gold);padding:2px;flex:none}
+.brand{font-size:13.5px;color:#B9C6D6;font-weight:600}.title{font-family:'Fraunces',serif;font-weight:600;font-size:clamp(16px,2vw,19px);color:#fff}
+.hr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.timer{display:inline-flex;align-items:baseline;gap:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:8px;padding:4px 14px;font-size:12px;color:#C7D2DE}
+.timer b{font-size:19px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.warn{background:rgba(215,154,44,.3);border-color:var(--gold)}.timer.crit{background:rgba(192,57,43,.45);border-color:#F1948A}
+.fin{background:var(--gold);color:#2A1D06;border:0;border-radius:8px;padding:7px 22px;font-size:14.5px;font-weight:700;cursor:pointer}
+.sub{margin:6px 0 8px;color:#C7D2DE;font-size:12.5px;max-width:820px}
+.strip{display:flex;height:4px}.strip span{flex:1}
+.body{flex:1;display:flex;min-height:0}
+aside{width:280px;flex:none;background:var(--panel);border-right:1px solid var(--line);border-top:3px solid var(--gold);display:flex;flex-direction:column;min-height:0}
+.sc{flex:1;overflow-y:auto;padding:18px 18px 12px}aside h3{font-family:'Public Sans';font-size:13px;color:var(--soft);margin-bottom:10px}
+.pt{height:7px;background:#E7EAEF;border-radius:99px;overflow:hidden;margin-bottom:6px}.pf{height:100%;background:var(--gold);width:0;transition:width .25s}
+.pl{font-size:12.5px;color:var(--soft);margin-bottom:16px}
+.ng{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:18px}
+.nc{aspect-ratio:1;border-radius:6px;border:1.5px solid var(--line);background:#fff;font-size:12.5px;font-weight:700;color:var(--soft);cursor:pointer;padding:0}
+.nc.sedang{border-color:var(--sedang);color:var(--sedang);background:var(--sedang-bg)}.nc.sulit{border-color:var(--sulit);color:var(--sulit);background:var(--sulit-bg)}
+.nc.hots{border-color:var(--hots);color:var(--hots);background:var(--hots-bg)}.nc.olimpiade{border-color:var(--olimpiade);color:var(--olimpiade);background:var(--olimpiade-bg)}
+.nc.sedang.a{background:var(--sedang);color:#fff}.nc.sulit.a{background:var(--sulit);color:#fff}.nc.hots.a{background:var(--hots);color:#fff}.nc.olimpiade.a{background:var(--olimpiade);color:#fff}
+.nc.cur{outline:2.5px solid var(--gold);outline-offset:1px}
+.lg{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--soft)}.li{display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.sf{flex:none;padding:14px 18px;border-top:1px solid var(--line)}
+.bs{width:100%;background:var(--gold);color:#2A1D06;border:none;border-radius:8px;padding:12px;font-size:14.5px;font-weight:700;cursor:pointer}
+main{flex:1;min-width:0;overflow-y:auto;display:flex;justify-content:center;padding:30px 26px 40px}
+.card{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--navy);border-radius:10px;padding:26px 30px 30px;align-self:flex-start}
+.card.sedang{border-top-color:var(--sedang)}.card.sulit{border-top-color:var(--sulit)}.card.hots{border-top-color:var(--hots)}.card.olimpiade{border-top-color:var(--olimpiade)}
+.br{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.chip{font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:99px}
+.chip.sedang{background:var(--sedang-bg);color:var(--sedang)}.chip.sulit{background:var(--sulit-bg);color:var(--sulit)}.chip.hots{background:var(--hots-bg);color:var(--hots)}.chip.olimpiade{background:var(--olimpiade-bg);color:var(--olimpiade)}
+.tc{font-size:12.5px;color:var(--soft);border:1px solid var(--line);padding:5px 12px;border-radius:99px}
+.qn{font-family:'Fraunces',serif;font-size:14.5px;color:var(--soft);margin-bottom:6px}
+.qt{font-size:19px;line-height:1.55;margin:0 0 22px}
+fieldset{border:none;margin:0 0 26px;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:13px 16px;cursor:pointer;background:#fff}
+.opt:hover{border-color:var(--navy)}.opt input{margin-top:3px;accent-color:var(--navy)}.opt.sel{border-color:var(--navy);background:#F2F6FA}
+.ol{font-weight:700;color:var(--navy);width:18px;flex:none}
+.nb{display:flex;justify-content:space-between;gap:12px}
+.bg,.bp{font-size:15px;font-weight:700;border-radius:8px;padding:11px 22px;cursor:pointer;border:1px solid transparent}
+.bg{background:#fff;border-color:var(--line);color:var(--ink)}.bg:disabled{opacity:.4;cursor:not-allowed}.bp{background:var(--navy);color:#fff}
+.bp.sedang{background:var(--sedang)}.bp.sulit{background:var(--sulit)}.bp.hots{background:var(--hots)}.bp.olimpiade{background:var(--olimpiade)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.rw{max-width:640px;margin:0 auto;width:100%;align-self:flex-start}.rw h2{font-size:24px}
+.hero{display:flex;align-items:baseline;gap:10px;margin:10px 0 22px;flex-wrap:wrap}.hero .n{font-family:'Fraunces',serif;font-size:52px;font-weight:600}.hero .o{color:var(--soft);font-size:15px}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.sb{border-radius:10px;padding:14px 10px;text-align:center;border:1px solid var(--line);background:#fff}
+.sb b{display:block;font-family:'Fraunces',serif;font-size:32px;line-height:1.1}.sb span{font-size:13px;color:var(--soft)}
+.sb.ok{background:var(--ok-bg);border-color:var(--ok)}.sb.ok b{color:var(--ok)}
+.sb.no{background:var(--no-bg);border-color:var(--no)}.sb.no b{color:var(--no)}
+.bd{display:grid;gap:12px;margin-bottom:24px}.bdr{display:grid;grid-template-columns:100px 1fr 56px;align-items:center;gap:12px;font-size:14px}
+.bt{height:9px;background:#EEEAE0;border-radius:99px;overflow:hidden}.bf{height:100%;border-radius:99px}
+.bf.sedang{background:var(--sedang)}.bf.sulit{background:var(--sulit)}.bf.hots{background:var(--hots)}.bf.olimpiade{background:var(--olimpiade)}
+.fr{text-align:center;margin-top:30px;padding-top:26px;border-top:1px solid var(--line)}
+.hidden{display:none!important}
+.mo{position:fixed;inset:0;background:rgba(10,20,32,.55);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+#intro{z-index:200;background:rgba(10,20,32,.72)}
+.mb{background:#fff;border-radius:12px;padding:26px 28px;max-width:380px;width:100%;border-top:4px solid var(--gold)}
+.mb.big{max-width:560px;max-height:90vh;overflow-y:auto}
+.mb h3{font-size:18px;margin-bottom:10px}.mb p{font-size:14.5px;color:var(--soft);margin:0 0 22px}.ma{display:flex;justify-content:flex-end;gap:10px}
+.mb ol{margin:12px 0 20px;padding-left:20px;font-size:14.5px}.mb li{margin-bottom:8px}
+@media(max-width:820px){.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:none;border-bottom:1px solid var(--line)}main{padding:20px 14px 30px}.card{padding:20px 16px}header{padding:10px 14px 0}.logo{width:42px;height:42px}.hr{align-items:flex-start}.qt{font-size:17px}.ng{grid-template-columns:repeat(9,1fr)}.sc{padding:12px 14px 8px}.lg{flex-direction:row;flex-wrap:wrap;gap:6px 12px}.sub{font-size:12px}.bdr{grid-template-columns:78px 1fr 46px}}
+@media(max-width:480px){.ng{grid-template-columns:repeat(7,1fr)}.bg,.bp{padding:11px 14px;font-size:14px}.hero .n{font-size:42px}.mb{padding:20px}.sb b{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="row"><div class="hl"><img class="logo" src="../assets/logo-sekolah.png" alt="Logo sekolah"><span class="brand">KW Learning · Ruang Belajar Informatika</span></div>
+  <div class="hr"><span class="title">Ujian Informatika Kelas 8</span><div class="timer" id="tmr" role="timer"><span>Sisa waktu</span><b id="tv">1:30:00</b></div><button type="button" class="fin hidden" id="fin">Selesai</button></div></div>
+  <p class="sub">45 soal pilihan ganda mencakup materi Informatika kelas 8 — jenjang sedang, sulit, HOTS, dan olimpiade. Jawaban bisa diubah sebelum dikumpulkan.</p>
+  <div class="strip"><span style="background:var(--sedang)"></span><span style="background:var(--sulit)"></span><span style="background:var(--hots)"></span><span style="background:var(--olimpiade)"></span></div>
+</header>
+<div class="body">
+  <aside id="side">
+    <div class="sc">
+      <h3>Progres</h3><div class="pt"><div class="pf" id="pf"></div></div><div class="pl" id="pl"></div>
+      <h3>Navigasi soal</h3><div class="ng" id="ng"></div>
+      <div class="lg">
+        <div class="li"><span class="dot" style="background:var(--navy)"></span> Sudah dijawab (warna penuh)</div>
+        <div class="li"><span class="dot" style="background:var(--sedang)"></span> Sedang (1–15)</div>
+        <div class="li"><span class="dot" style="background:var(--sulit)"></span> Sulit (16–30)</div>
+        <div class="li"><span class="dot" style="background:var(--hots)"></span> HOTS (31–40)</div>
+        <div class="li"><span class="dot" style="background:var(--olimpiade)"></span> Olimpiade (41–45)</div>
+      </div>
+    </div>
+    <div class="sf"><button type="button" class="bs" id="bs">Kumpulkan jawaban</button></div>
+  </aside>
+  <main id="panel" aria-live="polite"></main>
+</div>
+</div>
+<div class="mo hidden" id="mo"><div class="mb"><h3>Kumpulkan jawaban?</h3><p id="mm"></p><div class="ma"><button type="button" class="bg" id="no">Kembali</button><button type="button" class="bp" id="yes">Ya, kumpulkan</button></div></div></div>
+<div class="mo" id="intro" role="dialog" aria-modal="true"><div class="mb big"><h3>Petunjuk Mengerjakan Soal</h3>
+<ol><li>Ujian terdiri dari <b>45 soal pilihan ganda</b>: Sedang (1–15), Sulit (16–30), HOTS (31–40), dan Olimpiade (41–45).</li>
+<li>Waktu mengerjakan <b>90 menit</b>. Waktu <b>langsung berjalan</b> setelah kamu menekan tombol OK dan tidak dapat dihentikan.</li>
+<li>Pilih satu jawaban yang paling tepat. Jawaban boleh diubah selama waktu masih ada.</li>
+<li>Gunakan kotak navigasi soal untuk berpindah soal, dan perhatikan sisa waktu di pojok kanan atas.</li>
+<li>Tekan <b>Kumpulkan jawaban</b> bila sudah selesai. Jika waktu habis, jawaban dikumpulkan otomatis.</li>
+<li>Setelah dikumpulkan, ditampilkan nilai serta jumlah jawaban benar dan salah.</li></ol>
+<div class="ma"><button type="button" class="bp" id="okb">OK, mulai mengerjakan</button></div></div></div>
+
+<script type="module">
+import { db } from "../js/firebase.js";
+
+const QUESTIONS = [
+{level:"sedang", topic:"Sistem Komputer", q:"Perangkat lunak yang mengatur dan mengelola seluruh sumber daya komputer disebut ...", opts:["Aplikasi","Sistem operasi","Kompiler","Antivirus"], correct:1},
+{level:"sedang", topic:"Sistem Komputer", q:"Memori yang isinya hilang ketika komputer dimatikan adalah ...", opts:["ROM","Hard disk","RAM","Flashdisk"], correct:2},
+{level:"sedang", topic:"Sistem Komputer", q:"Perangkat penyimpan data permanen yang berisi piringan magnetik adalah ...", opts:["Hard disk","RAM","Monitor","Mouse"], correct:0},
+{level:"sedang", topic:"Jaringan Komputer", q:"Jaringan komputer yang mencakup area terbatas seperti satu gedung sekolah disebut ...", opts:["WAN","MAN","LAN","PAN"], correct:2},
+{level:"sedang", topic:"Jaringan Komputer", q:"Perangkat yang meneruskan paket data antarjaringan yang berbeda adalah ...", opts:["Router","Hub","Kabel UTP","Printer"], correct:0},
+{level:"sedang", topic:"Jaringan Komputer", q:"Layanan yang menerjemahkan nama domain menjadi alamat IP adalah ...", opts:["DHCP","DNS","HTTP","SMTP"], correct:1},
+{level:"sedang", topic:"Berpikir Komputasional", q:"Menyembunyikan detail yang tidak penting dan hanya fokus pada hal utama disebut ...", opts:["Dekomposisi","Pengenalan pola","Abstraksi","Evaluasi"], correct:2},
+{level:"sedang", topic:"Algoritma dan Pemrograman", q:"Penulisan algoritma dengan kalimat menyerupai kode program disebut ...", opts:["Flowchart","Pseudocode","Kompilasi","Debugging"], correct:1},
+{level:"sedang", topic:"Algoritma dan Pemrograman", q:"Struktur kontrol yang mengulang perintah beberapa kali disebut ...", opts:["Percabangan","Variabel","Konstanta","Perulangan"], correct:3},
+{level:"sedang", topic:"Algoritma dan Pemrograman", q:"Tempat penyimpanan data sementara yang nilainya dapat berubah dalam program disebut ...", opts:["Variabel","Konstanta","Fungsi","Komentar"], correct:0},
+{level:"sedang", topic:"Analisis Data", q:"Pada lembar kerja (spreadsheet), sel B3 terletak pada ...", opts:["Baris B kolom 3","Kolom B baris 3","Kolom 3 baris B","Lembar B sel 3"], correct:1},
+{level:"sedang", topic:"Analisis Data", q:"Rumus untuk mencari nilai terbesar pada rentang A1:A5 adalah ...", opts:["=MIN(A1:A5)","=SUM(A1:A5)","=MAX(A1:A5)","=COUNT(A1:A5)"], correct:2},
+{level:"sedang", topic:"Dampak Sosial Informatika", q:"Perundungan yang dilakukan melalui media digital disebut ...", opts:["Phishing","Spamming","Hacking","Cyberbullying"], correct:3},
+{level:"sedang", topic:"Dampak Sosial Informatika", q:"Contoh perilaku bijak dalam bermedia sosial adalah ...", opts:["Menyebar informasi sebelum diperiksa kebenarannya","Memeriksa kebenaran informasi sebelum membagikannya","Memakai akun palsu untuk mengejek orang","Membagikan kata sandi kepada teman"], correct:1},
+{level:"sedang", topic:"Jaringan Komputer", q:"Satuan yang digunakan untuk mengukur kecepatan transfer data pada jaringan adalah ...", opts:["Piksel per inci","Watt per jam","Bit per detik","Byte per piksel"], correct:2},
+
+{level:"sulit", topic:"Representasi Data", q:"Bilangan biner 1010 sama dengan bilangan desimal ...", opts:["10","8","9","12"], correct:0},
+{level:"sulit", topic:"Representasi Data", q:"Bilangan desimal 20 jika diubah ke biner menjadi ...", opts:["10010","10100","11000","10101"], correct:1},
+{level:"sulit", topic:"Algoritma dan Pemrograman", q:"Perhatikan: a = 6; b = 4; c = a + b × 2; tampilkan c. Nilai yang ditampilkan adalah ...", opts:["20","16","12","14"], correct:3},
+{level:"sulit", topic:"Algoritma dan Pemrograman", q:"Aturan: jika saldo ≥ harga tampilkan \"Beli\", selain itu tampilkan \"Tunda\". Saldo Rp15.000 dan harga Rp20.000. Keluarannya adalah ...", opts:["Beli","Error","Tunda","Tidak ada keluaran"], correct:2},
+{level:"sulit", topic:"Algoritma dan Pemrograman", q:"Sebuah perulangan mencetak i, dimulai dari 2, bertambah 2 setiap putaran, selama i ≤ 10. Banyak bilangan yang dicetak adalah ...", opts:["5","4","6","10"], correct:0},
+{level:"sulit", topic:"Jaringan Komputer", q:"Topologi jaringan yang setiap komputernya terhubung langsung ke banyak komputer lain sehingga paling andal adalah topologi ...", opts:["Mesh","Bus","Star","Ring"], correct:0},
+{level:"sulit", topic:"Jaringan Komputer", q:"Alamat IP 192.168.1.10 termasuk alamat IP ...", opts:["Publik","Privat","Broadcast","Loopback"], correct:1},
+{level:"sulit", topic:"Analisis Data", q:"Sel C1 berisi rumus =A1*B1 lalu disalin ke sel C2. Rumus pada sel C2 menjadi ...", opts:["=A1*B1","=A1*B2","=A2*B1","=A2*B2"], correct:3},
+{level:"sulit", topic:"Analisis Data", q:"Jika sel B2 berisi 80, hasil rumus =IF(B2>=75,\"Tuntas\",\"Remedial\") adalah ...", opts:["Tuntas","Remedial","80","Error"], correct:0},
+{level:"sulit", topic:"Analisis Data", q:"Sel A1 sampai A5 berisi: 3, (kosong), 7, abc, 9. Hasil rumus =COUNT(A1:A5) adalah ...", opts:["5","4","3","2"], correct:2},
+{level:"sulit", topic:"Keamanan Digital", q:"Program berbahaya yang menggandakan diri dan menyebar melalui jaringan tanpa memerlukan program inang disebut ...", opts:["Spyware","Adware","Trojan","Worm"], correct:3},
+{level:"sulit", topic:"Keamanan Digital", q:"Firewall berfungsi untuk ...", opts:["Mempercepat kecepatan internet","Menyaring lalu lintas data masuk dan keluar jaringan","Menyimpan cadangan data","Menghapus berkas lama otomatis"], correct:1},
+{level:"sulit", topic:"Berpikir Komputasional", q:"Menyusun jadwal piket dengan memecahnya menjadi daftar petugas, hari, dan tugas merupakan penerapan ...", opts:["Abstraksi","Dekomposisi","Algoritma","Simulasi"], correct:1},
+{level:"sulit", topic:"Analisis Data", q:"Data nilai: 80, 70, 90, 60, 100. Jika diurutkan dari kecil ke besar, data ke-4 adalah ...", opts:["90","80","70","100"], correct:0},
+{level:"sulit", topic:"Dampak Sosial Informatika", q:"Jejak digital adalah ...", opts:["Bekas cairan pada layar","Rekam data aktivitas seseorang di dunia digital","Perangkat penyimpan data","Kabel penghubung jaringan"], correct:1},
+
+{level:"hots", topic:"Algoritma dan Pemrograman", q:"Awal x = 10. Selama x > 0 dilakukan x = x − 3. Banyak putaran yang terjadi adalah ...", opts:["3","4","5","10"], correct:1},
+{level:"hots", topic:"Representasi Data", q:"Hasil penjumlahan bilangan biner 101 + 110 adalah ...", opts:["1001","1010","1011","1101"], correct:2},
+{level:"hots", topic:"Jaringan Komputer", q:"Berkas 50 MB diunduh dengan kecepatan 10 Mbps. Jika 1 MB = 8 Mbit dan hambatan lain diabaikan, waktu unduhnya adalah ...", opts:["40 detik","5 detik","50 detik","80 detik"], correct:0},
+{level:"hots", topic:"Analisis Data", q:"Dari 200 siswa yang disurvei, 120 siswa menyukai pembelajaran daring. Persentase siswa yang menyukainya adalah ...", opts:["40%","50%","60%","65%"], correct:2},
+{level:"hots", topic:"Algoritma dan Pemrograman", q:"Aturan: jika (nilai ≥ 70 DAN kehadiran ≥ 80) tampilkan \"Lulus\", selain itu \"Tidak\". Untuk nilai 85 dan kehadiran 75, keluarannya adalah ...", opts:["Lulus","Error","Lulus dan Tidak","Tidak"], correct:3},
+{level:"hots", topic:"Algoritma dan Pemrograman", q:"Untuk i = 1 sampai 4, perulangan dalam untuk j = 1 sampai i mencetak \"#\". Total \"#\" yang tercetak adalah ...", opts:["10","4","8","16"], correct:0},
+{level:"hots", topic:"Representasi Data", q:"Flashdisk berkapasitas 8 GB. Jika 1 foto berukuran 2 MB dan 1 GB = 1.024 MB, banyak foto maksimal yang dapat disimpan adalah ...", opts:["2.048","8.192","4.096","16.384"], correct:2},
+{level:"hots", topic:"Dampak Sosial Informatika", q:"Rina mengutip satu paragraf dari artikel di internet untuk tugasnya tanpa menyebut sumber. Tindakan Rina ...", opts:["Dibenarkan karena artikel gratis","Termasuk plagiarisme; seharusnya mencantumkan sumber","Dibenarkan jika diubah sedikit","Tidak masalah karena hanya satu paragraf"], correct:1},
+{level:"hots", topic:"Algoritma dan Pemrograman", q:"total = 0. Untuk setiap bilangan pada daftar [4, 7, 1, 8]: jika bilangan > 5 maka total = total + bilangan. Nilai akhir total adalah ...", opts:["8","20","15","19"], correct:2},
+{level:"hots", topic:"Keamanan Digital", q:"Kamu menerima pesan: \"Selamat, kamu menang hadiah! Klik tautan dan masukkan kode OTP.\" Tindakan yang paling tepat adalah ...", opts:["Segera klik dan isi OTP agar hadiah tidak hangus","Teruskan ke semua kontak","Balas dengan nomor KTP","Abaikan, jangan bagikan OTP, dan laporkan pesan tersebut"], correct:3},
+
+{level:"olimpiade", topic:"Representasi Data", q:"Jumlah bit minimum yang diperlukan untuk menyatakan 20 nilai berbeda adalah ...", opts:["4","6","5","8"], correct:2},
+{level:"olimpiade", topic:"Representasi Data", q:"Bilangan desimal terbesar yang dapat disimpan dalam 6 bit (tanpa tanda) adalah ...", opts:["31","63","64","127"], correct:1},
+{level:"olimpiade", topic:"Representasi Data", q:"Sebuah gambar skala abu-abu berukuran 200 × 100 piksel dengan 8 bit per piksel. Ukuran tanpa kompresi adalah ...", opts:["20.000 byte","2.500 byte","160.000 byte","200 byte"], correct:0},
+{level:"olimpiade", topic:"Algoritma dan Pemrograman", q:"Awal a = 1, b = 1. Ulangi 5 kali: c = a + b, a = b, b = c. Nilai akhir b adalah ...", opts:["8","10","21","13"], correct:3},
+{level:"olimpiade", topic:"Keamanan Digital", q:"Kata sandi terdiri atas 4 digit angka (0–9) yang boleh berulang. Banyak kemungkinan kata sandi adalah ...", opts:["10.000","5.040","1.000","40"], correct:0}
+];
+const LB={sedang:"Sedang",sulit:"Sulit",hots:"HOTS",olimpiade:"Olimpiade"},LT=['A','B','C','D'];
+const state={cur:0,ans:new Array(QUESTIONS.length).fill(null),done:false,score:0};
+const $=id=>document.getElementById(id),panel=$('panel'),ng=$('ng');
+const DUR=90*60,KEY='ujian-informatika-kelas8-v1',HOME_URL='../index.html';
+let endAt=0,tick=null,running=false;
+
+/* ===== Pengiriman nilai remedial (hanya jika ada ?r=kelas|mapel) ===== */
+const id=new URLSearchParams(location.search).get('r');
+const TKEY='terkirim:'+(id||'');          // penanda lokal: nilai sudah tercatat (hemat read)
+let sudah=false,tersimpan=false,percobaan=0;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+
+function pesan(teks){
+ let el=document.getElementById('pesanRemedial');
+ if(!el){el=Object.assign(document.createElement('div'),{id:'pesanRemedial'});el.setAttribute('role','status');
+  el.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:999;padding:12px;border-radius:8px;background:#0b2a5b;color:#fff;text-align:center';
+  document.body.append(el)}
+ el.textContent=teks}
+
+// Baca satu dokumen sekali saja, menyesuaikan API yang tersedia pada db
+function bacaDokumen(ref,docId){
+ const ada=s=>typeof s.exists==='function'?s.exists():s.exists;
+ if(typeof ref.get==='function'){
+  return ref.get().then(s=>ada(s)?s.data():null);   // 1 read
+ }
+ const sekali=(sumber,ambil)=>new Promise((ya,gagal)=>{
+  let selesai=false,un=null;
+  const stop=()=>{if(typeof un==='function'){try{un()}catch(e){}un=null}};
+  un=sumber.onSnapshot(s=>{
+   if(selesai)return;selesai=true;
+   try{ya(ambil(s))}catch(e){gagal(e)}
+   stop();
+  },e=>{if(!selesai){selesai=true;gagal(e)}stop()});
+  if(selesai)stop();
+ });
+ if(typeof ref.onSnapshot==='function'){
+  return sekali(ref,s=>ada(s)?s.data():null);
+ }
+ return sekali(db.collection('remedial'),q=>{
+  const d=q.docs.find(x=>x.id===docId);return d?d.data():null});
+}
+
+async function kirim(skor){
+ const n=Number(skor);
+ if(!id||sudah||!(n>=0&&n<=100))return;
+ sudah=true;
+ const lokal=lsGet(TKEY);
+ if(lokal!==null){tersimpan=true;return pesan('Nilai remedial sudah tercatat sebelumnya ('+lokal+').')}   // 0 read
+ const [kelas,mapel]=id.split('|').map(decodeURIComponent);
+ try{
+  const ref=db.doc('remedial/'+id);
+  const lama=await bacaDokumen(ref,id);
+  if(lama){
+   tersimpan=true;lsSet(TKEY,String(lama.nilai));
+   return pesan('Nilai remedial sudah tercatat sebelumnya ('+lama.nilai+').')}
+  await ref.set({kelas,mapel,nilai:n,diubah:Date.now()});   // 1 write
+  tersimpan=true;lsSet(TKEY,String(n));
+  pesan('Nilai remedial tersimpan: '+n);
+ }catch(e){
+  pesan('Nilai gagal tersimpan: '+e.message);
+  if(++percobaan<3)setTimeout(()=>{sudah=false;kirim(n)},5000);   // coba lagi maksimal 3x
+  else sudah=false;                                               // sisanya lewat tombol Selesai
+ }
+}
+
+/* ===== Penyimpanan progres ujian ===== */
+function save(){lsSet(KEY,JSON.stringify({endAt,ans:state.ans,cur:state.cur,done:state.done}))}
+function clearSave(){lsDel(KEY)}
+// Jika pengerja berganti, buang jawaban tersimpan milik orang lain
+{const pemilik='pemilik:'+KEY;
+ if(lsGet(pemilik)!==(id||'')){lsSet(pemilik,id||'');clearSave()}}
+
+const tf=s=>Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function tickFn(){const r=Math.max(0,Math.ceil((endAt-Date.now())/1000));$('tv').textContent=tf(r);$('tmr').className='timer'+(r<=300?' crit':r<=600?' warn':'');
+ if(r<=0){clearInterval(tick);$('mo').classList.add('hidden');state.done=true;results()}}
+function startTimer(resume){if(!resume)endAt=Date.now()+DUR*1000;running=true;save();clearInterval(tick);tick=setInterval(tickFn,250);tickFn()}
+QUESTIONS.forEach((q,i)=>{const b=document.createElement('button');b.type='button';b.className='nc '+q.level;b.textContent=i+1;b.setAttribute('aria-label','Soal '+(i+1)+', '+LB[q.level]);b.onclick=()=>{state.cur=i;render()};ng.appendChild(b)});
+function upd(){const n=state.ans.filter(a=>a!==null).length;$('pf').style.width=Math.round(n/QUESTIONS.length*100)+'%';$('pl').textContent=n+' dari '+QUESTIONS.length+' soal terjawab';
+ ng.querySelectorAll('.nc').forEach((c,i)=>{c.classList.toggle('a',state.ans[i]!==null);c.classList.toggle('cur',i===state.cur&&!state.done)})}
+function confirmBox(msg,ok){const m=$('mo');$('mm').textContent=msg;m.classList.remove('hidden');
+ const y=$('yes'),n=$('no');const off=()=>{m.classList.add('hidden');y.onclick=n.onclick=null};y.onclick=()=>{off();ok()};n.onclick=off}
+function submit(){const un=state.ans.filter(a=>a===null).length;const go=()=>{state.done=true;results()};
+ un?confirmBox('Masih ada '+un+' soal belum dijawab. Tetap kumpulkan?',go):go()}
+$('bs').onclick=submit;
+function question(){
+ const i=state.cur,q=QUESTIONS[i];
+ panel.innerHTML=`<div class="card ${q.level}"><div class="br"><span class="chip ${q.level}">${LB[q.level]}</span><span class="tc">${q.topic}</span></div>
+ <div class="qn">Soal ${i+1} dari ${QUESTIONS.length}</div>
+ <p class="qt">${q.q}</p>
+ <fieldset>${q.opts.map((o,k)=>`<label class="opt${state.ans[i]===k?' sel':''}"><input type="radio" name="o" value="${k}" ${state.ans[i]===k?'checked':''}><span class="ol">${LT[k]}.</span><span>${o}</span></label>`).join('')}</fieldset>
+ <div class="nb"><button type="button" class="bg" id="pv" ${i?'':'disabled'}>Sebelumnya</button>
+ <button type="button" class="bp ${q.level}" id="nx">${i===QUESTIONS.length-1?'Ke ringkasan':'Berikutnya'}</button></div></div>`;
+ panel.querySelectorAll('input').forEach(x=>x.onchange=e=>{state.ans[i]=+e.target.value;upd();save();panel.querySelectorAll('.opt').forEach((l,k)=>l.classList.toggle('sel',k===state.ans[i]))});
+ $('pv').onclick=()=>{state.cur--;render()};
+ $('nx').onclick=()=>i===QUESTIONS.length-1?submit():(state.cur++,render());
+}
+function results(){
+ clearInterval(tick);running=false;$('tmr').classList.add('hidden');$('fin').classList.remove('hidden');save();
+ const lv=['sedang','sulit','hots','olimpiade'],c={};lv.forEach(l=>c[l]={c:0,t:0});
+ let benar=0,salah=0,kosong=0;
+ QUESTIONS.forEach((q,i)=>{const a=state.ans[i];c[q.level].t++;
+  if(a===null)kosong++;else if(a===q.correct){c[q.level].c++;benar++}else salah++});
+ const sc=Math.round(benar/QUESTIONS.length*100),col=sc>=75?'var(--ok)':sc>=50?'var(--gold)':'var(--no)';state.score=sc;
+ $('side').classList.add('hidden');
+ panel.innerHTML=`<div class="rw"><h2>Hasil ujian</h2>
+ <div class="hero"><span class="n" style="color:${col}">${sc}</span><span class="o">nilai akhir · ${benar} dari ${QUESTIONS.length} soal benar</span></div>
+ <div class="st">
+  <div class="sb ok"><b>${benar}</b><span>Benar</span></div>
+  <div class="sb no"><b>${salah}</b><span>Salah</span></div>
+  <div class="sb"><b>${kosong}</b><span>Tidak dijawab</span></div>
+ </div>
+ <div class="bd">${lv.map(l=>`<div class="bdr"><span>${LB[l]}</span><div class="bt"><div class="bf ${l}" style="width:${c[l].t?c[l].c/c[l].t*100:0}%"></div></div><span>${c[l].c}/${c[l].t}</span></div>`).join('')}</div>
+ <div class="fr"><button type="button" class="bp" id="fin2">Selesai</button></div></div>`;
+ $('fin2').onclick=()=>$('fin').onclick();
+ panel.scrollTo({top:0});
+ kirim(sc);   // dipanggil sekali saat hasil tampil (tanpa polling)
+}
+function render(){if(state.done){results();return}question();upd();if(running)save();panel.scrollTo({top:0})}
+
+// Tombol Selesai: kembali ke index
+$('fin').onclick=()=>{
+ if(id&&!tersimpan){pesan('Nilai belum tersimpan. Tunggu sebentar, lalu klik Selesai lagi.');kirim(state.score);return}
+ clearSave();location.href=HOME_URL};
+$('okb').onclick=()=>{$('intro').classList.add('hidden');startTimer()};
+addEventListener('beforeunload',e=>{if(running){e.preventDefault();e.returnValue=''}});
+addEventListener('keydown',e=>{if(!running)return;if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='r'))e.preventDefault()});
+(function(){try{const d=JSON.parse(lsGet(KEY)||'null');
+ if(d&&Array.isArray(d.ans)&&d.ans.length===QUESTIONS.length){state.ans=d.ans;state.cur=d.cur||0;endAt=d.endAt;$('intro').classList.add('hidden');
+  if(d.done||Date.now()>=endAt){state.done=true;render();return}
+  startTimer(true);render();return}}catch(e){}
+ render()})();
+</script>
+</body>
+</html>

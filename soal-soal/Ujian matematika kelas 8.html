@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ujian Rasio dan Perbandingan — KW Learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F0F2F5;--panel:#fff;--ink:#1B2430;--soft:#5B6473;--navy:#0F3D63;--deep:#0A2B48;--gold:#D79A2C;--line:#DDE2E8;
+--sedang:#2E86AB;--sedang-bg:#EAF3F8;--sulit:#C9642A;--sulit-bg:#FBEEE4;--hots:#7B4FA6;--hots-bg:#F1EAF8;--olimpiade:#B23A48;--olimpiade-bg:#FAEBEC;
+--ok:#2F9E5B;--ok-bg:#E7F5EC;--no:#C0392B;--no-bg:#FBEBE9;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper);overscroll-behavior-y:none}
+body{color:var(--ink);font-family:'Public Sans',system-ui,sans-serif;line-height:1.5;overflow:hidden}
+h2,h3{font-family:'Fraunces',Georgia,serif;margin:0}button{font-family:inherit}
+.app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{flex:none;background:linear-gradient(120deg,var(--navy),var(--deep) 65%,#0C3452);color:#F4F1E8;padding:10px 26px 0}
+.row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.hl{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.logo{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--gold);padding:2px;flex:none}
+.brand{font-size:13.5px;color:#B9C6D6;font-weight:600}.title{font-family:'Fraunces',serif;font-weight:600;font-size:clamp(16px,2vw,19px);color:#fff}
+.hr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.timer{display:inline-flex;align-items:baseline;gap:8px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:8px;padding:4px 14px;font-size:12px;color:#C7D2DE}
+.timer b{font-size:19px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.warn{background:rgba(215,154,44,.3);border-color:var(--gold)}.timer.crit{background:rgba(192,57,43,.45);border-color:#F1948A}
+.fin{background:var(--gold);color:#2A1D06;border:0;border-radius:8px;padding:7px 22px;font-size:14.5px;font-weight:700;cursor:pointer}
+.sub{margin:6px 0 8px;color:#C7D2DE;font-size:12.5px;max-width:820px}
+.strip{display:flex;height:4px}.strip span{flex:1}
+.body{flex:1;display:flex;min-height:0}
+aside{width:280px;flex:none;background:var(--panel);border-right:1px solid var(--line);border-top:3px solid var(--gold);display:flex;flex-direction:column;min-height:0}
+.sc{flex:1;overflow-y:auto;padding:18px 18px 12px}aside h3{font-family:'Public Sans';font-size:13px;color:var(--soft);margin-bottom:10px}
+.pt{height:7px;background:#E7EAEF;border-radius:99px;overflow:hidden;margin-bottom:6px}.pf{height:100%;background:var(--gold);width:0;transition:width .25s}
+.pl{font-size:12.5px;color:var(--soft);margin-bottom:16px}
+.ng{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:18px}
+.nc{aspect-ratio:1;border-radius:6px;border:1.5px solid var(--line);background:#fff;font-size:12.5px;font-weight:700;color:var(--soft);cursor:pointer;padding:0}
+.nc.sedang{border-color:var(--sedang);color:var(--sedang);background:var(--sedang-bg)}.nc.sulit{border-color:var(--sulit);color:var(--sulit);background:var(--sulit-bg)}
+.nc.hots{border-color:var(--hots);color:var(--hots);background:var(--hots-bg)}.nc.olimpiade{border-color:var(--olimpiade);color:var(--olimpiade);background:var(--olimpiade-bg)}
+.nc.sedang.a{background:var(--sedang);color:#fff}.nc.sulit.a{background:var(--sulit);color:#fff}.nc.hots.a{background:var(--hots);color:#fff}.nc.olimpiade.a{background:var(--olimpiade);color:#fff}
+.nc.cur{outline:2.5px solid var(--gold);outline-offset:1px}
+.lg{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--soft)}.li{display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.sf{flex:none;padding:14px 18px;border-top:1px solid var(--line)}
+.bs{width:100%;background:var(--gold);color:#2A1D06;border:none;border-radius:8px;padding:12px;font-size:14.5px;font-weight:700;cursor:pointer}
+main{flex:1;min-width:0;overflow-y:auto;display:flex;justify-content:center;padding:30px 26px 40px}
+.card{width:100%;max-width:760px;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--navy);border-radius:10px;padding:26px 30px 30px;align-self:flex-start}
+.card.sedang{border-top-color:var(--sedang)}.card.sulit{border-top-color:var(--sulit)}.card.hots{border-top-color:var(--hots)}.card.olimpiade{border-top-color:var(--olimpiade)}
+.br{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.chip{font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:99px}
+.chip.sedang{background:var(--sedang-bg);color:var(--sedang)}.chip.sulit{background:var(--sulit-bg);color:var(--sulit)}.chip.hots{background:var(--hots-bg);color:var(--hots)}.chip.olimpiade{background:var(--olimpiade-bg);color:var(--olimpiade)}
+.tc{font-size:12.5px;color:var(--soft);border:1px solid var(--line);padding:5px 12px;border-radius:99px}
+.qn{font-family:'Fraunces',serif;font-size:14.5px;color:var(--soft);margin-bottom:6px}
+.vz{background:#F7FAFD;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 18px;overflow-x:auto}
+.vz svg{display:block;width:100%;height:auto}
+.tb{width:100%;border-collapse:collapse;font-size:15px}.tb th,.tb td{border:1px solid var(--line);padding:8px 12px;text-align:center}
+.tb th{background:var(--sedang-bg);color:var(--navy)}.tb .q{background:#FFF5DC;font-weight:700;color:#8a5a00}
+.qt{font-size:19px;line-height:1.55;margin:0 0 22px}
+fieldset{border:none;margin:0 0 26px;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:13px 16px;cursor:pointer;background:#fff}
+.opt:hover{border-color:var(--navy)}.opt input{margin-top:3px;accent-color:var(--navy)}.opt.sel{border-color:var(--navy);background:#F2F6FA}
+.ol{font-weight:700;color:var(--navy);width:18px;flex:none}
+.nb{display:flex;justify-content:space-between;gap:12px}
+.bg,.bp{font-size:15px;font-weight:700;border-radius:8px;padding:11px 22px;cursor:pointer;border:1px solid transparent}
+.bg{background:#fff;border-color:var(--line);color:var(--ink)}.bg:disabled{opacity:.4;cursor:not-allowed}.bp{background:var(--navy);color:#fff}
+.bp.sedang{background:var(--sedang)}.bp.sulit{background:var(--sulit)}.bp.hots{background:var(--hots)}.bp.olimpiade{background:var(--olimpiade)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.rw{max-width:640px;margin:0 auto;width:100%;align-self:flex-start}.rw h2{font-size:24px}
+.hero{display:flex;align-items:baseline;gap:10px;margin:10px 0 22px;flex-wrap:wrap}.hero .n{font-family:'Fraunces',serif;font-size:52px;font-weight:600}.hero .o{color:var(--soft);font-size:15px}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.sb{border-radius:10px;padding:14px 10px;text-align:center;border:1px solid var(--line);background:#fff}
+.sb b{display:block;font-family:'Fraunces',serif;font-size:32px;line-height:1.1}.sb span{font-size:13px;color:var(--soft)}
+.sb.ok{background:var(--ok-bg);border-color:var(--ok)}.sb.ok b{color:var(--ok)}
+.sb.no{background:var(--no-bg);border-color:var(--no)}.sb.no b{color:var(--no)}
+.bd{display:grid;gap:12px;margin-bottom:24px}.bdr{display:grid;grid-template-columns:100px 1fr 56px;align-items:center;gap:12px;font-size:14px}
+.bt{height:9px;background:#EEEAE0;border-radius:99px;overflow:hidden}.bf{height:100%;border-radius:99px}
+.bf.sedang{background:var(--sedang)}.bf.sulit{background:var(--sulit)}.bf.hots{background:var(--hots)}.bf.olimpiade{background:var(--olimpiade)}
+.fr{text-align:center;margin-top:30px;padding-top:26px;border-top:1px solid var(--line)}
+.hidden{display:none!important}
+.mo{position:fixed;inset:0;background:rgba(10,20,32,.55);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+#intro{z-index:200;background:rgba(10,20,32,.72)}
+.mb{background:#fff;border-radius:12px;padding:26px 28px;max-width:380px;width:100%;border-top:4px solid var(--gold)}
+.mb.big{max-width:560px;max-height:90vh;overflow-y:auto}
+.mb h3{font-size:18px;margin-bottom:10px}.mb p{font-size:14.5px;color:var(--soft);margin:0 0 22px}.ma{display:flex;justify-content:flex-end;gap:10px}
+.mb ol{margin:12px 0 20px;padding-left:20px;font-size:14.5px}.mb li{margin-bottom:8px}
+@media(max-width:820px){.body{flex-direction:column}aside{width:100%;max-height:34vh;border-right:none;border-bottom:1px solid var(--line)}main{padding:20px 14px 30px}.card{padding:20px 16px}header{padding:10px 14px 0}.logo{width:42px;height:42px}.hr{align-items:flex-start}.qt{font-size:17px}.ng{grid-template-columns:repeat(9,1fr)}.sc{padding:12px 14px 8px}.lg{flex-direction:row;flex-wrap:wrap;gap:6px 12px}.sub{font-size:12px}.bdr{grid-template-columns:78px 1fr 46px}.vz svg{min-width:420px}}
+@media(max-width:480px){.ng{grid-template-columns:repeat(7,1fr)}.bg,.bp{padding:11px 14px;font-size:14px}.hero .n{font-size:42px}.mb{padding:20px}.tb th,.tb td{padding:7px 6px;font-size:14px}.sb b{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="row"><div class="hl"><img class="logo" src="../assets/logo-sekolah.png" alt="Logo sekolah"><span class="brand">KW Learning · Ruang Belajar Matematika</span></div>
+  <div class="hr"><span class="title">Ujian Rasio dan Perbandingan</span><div class="timer" id="tmr" role="timer"><span>Sisa waktu</span><b id="tv">1:30:00</b></div><button type="button" class="fin hidden" id="fin">Selesai</button></div></div>
+  <p class="sub">45 soal pilihan ganda dengan diagram batang, tabel, dan diagram skala — sedang, sulit, HOTS, dan olimpiade. Jawaban bisa diubah sebelum dikumpulkan.</p>
+  <div class="strip"><span style="background:var(--sedang)"></span><span style="background:var(--sulit)"></span><span style="background:var(--hots)"></span><span style="background:var(--olimpiade)"></span></div>
+</header>
+<div class="body">
+  <aside id="side">
+    <div class="sc">
+      <h3>Progres</h3><div class="pt"><div class="pf" id="pf"></div></div><div class="pl" id="pl"></div>
+      <h3>Navigasi soal</h3><div class="ng" id="ng"></div>
+      <div class="lg">
+        <div class="li"><span class="dot" style="background:var(--navy)"></span> Sudah dijawab (warna penuh)</div>
+        <div class="li"><span class="dot" style="background:var(--sedang)"></span> Sedang (1–15)</div>
+        <div class="li"><span class="dot" style="background:var(--sulit)"></span> Sulit (16–30)</div>
+        <div class="li"><span class="dot" style="background:var(--hots)"></span> HOTS (31–40)</div>
+        <div class="li"><span class="dot" style="background:var(--olimpiade)"></span> Olimpiade (41–45)</div>
+      </div>
+    </div>
+    <div class="sf"><button type="button" class="bs" id="bs">Kumpulkan jawaban</button></div>
+  </aside>
+  <main id="panel" aria-live="polite"></main>
+</div>
+</div>
+<div class="mo hidden" id="mo"><div class="mb"><h3>Kumpulkan jawaban?</h3><p id="mm"></p><div class="ma"><button type="button" class="bg" id="no">Kembali</button><button type="button" class="bp" id="yes">Ya, kumpulkan</button></div></div></div>
+<div class="mo" id="intro" role="dialog" aria-modal="true"><div class="mb big"><h3>Petunjuk Mengerjakan Soal</h3>
+<ol><li>Ujian terdiri dari <b>45 soal pilihan ganda</b>: Sedang (1–15), Sulit (16–30), HOTS (31–40), dan Olimpiade (41–45).</li>
+<li>Waktu mengerjakan <b>90 menit</b>. Waktu <b>langsung berjalan</b> setelah kamu menekan tombol OK dan tidak dapat dihentikan.</li>
+<li>Pilih satu jawaban yang paling tepat. Jawaban boleh diubah selama waktu masih ada.</li>
+<li>Gunakan kotak navigasi soal untuk berpindah soal, dan perhatikan sisa waktu di pojok kanan atas.</li>
+<li>Tekan <b>Kumpulkan jawaban</b> bila sudah selesai. Jika waktu habis, jawaban dikumpulkan otomatis.</li>
+<li>Setelah dikumpulkan, ditampilkan nilai serta jumlah jawaban benar dan salah.</li></ol>
+<div class="ma"><button type="button" class="bp" id="okb">OK, mulai mengerjakan</button></div></div></div>
+<script type="module">
+import { db } from "../js/firebase.js";
+
+const B=(p,l)=>({t:'bar',p,l}),T=(h,r)=>({t:'tbl',h,r}),M=(d,s,x)=>({t:'map',d,s,x});
+const RAW=[
+['sedang','Rasio',B([12,18],['Merah','Biru']),'Kelereng merah dan biru pada diagram berbanding 12 : 18. Bentuk paling sederhananya adalah ...','2 : 3',['3 : 2','1 : 6','6 : 5'],'','FPB dari 12 dan 18 adalah 6. Bagi kedua bilangan dengan 6: 12 : 18 = 2 : 3.'],
+['sedang','Membagi Rasio',B([3,2],['Laki-laki','Perempuan']),'Perbandingan siswa laki-laki dan perempuan 3 : 2. Jika jumlah seluruh siswa 30, banyak siswa laki-laki adalah ...',18,[12,15,20],'orang','Jumlah bagian = 3 + 2 = 5. Laki-laki = 3/5 × 30 = 18 orang.'],
+['sedang','Senilai',T(['Apel (kg)','Harga'],[['2','Rp30.000'],['5','?']]),'Harga 2 kg apel Rp30.000. Harga 5 kg apel jenis yang sama adalah ...',75000,[60000,90000,150000],'Rp','Harga per kg = 30.000 ÷ 2 = 15.000. Harga 5 kg = 5 × 15.000 = Rp75.000.'],
+['sedang','Skala',M('5 cm','1 : 1.000.000','? km'),'Jarak dua kota pada peta 5 cm dengan skala 1 : 1.000.000. Jarak sebenarnya adalah ...',50,[5,500,5000],'km','Jarak sebenarnya = 5 × 1.000.000 = 5.000.000 cm = 50 km.'],
+['sedang','Skala',M('? cm','1 : 500','20 m'),'Panjang sebuah lapangan sebenarnya 20 m. Pada denah berskala 1 : 500, panjangnya adalah ...',4,[40,10,400],'cm','20 m = 2.000 cm. Panjang pada denah = 2.000 ÷ 500 = 4 cm.'],
+['sedang','Kecepatan',T(['Jarak','Waktu'],[['120 km','2 jam']]),'Sebuah mobil menempuh 120 km dalam 2 jam. Kecepatan rata-ratanya adalah ...',60,[240,40,30],'km/jam','Kecepatan = jarak ÷ waktu = 120 ÷ 2 = 60 km/jam.'],
+['sedang','Membagi Rasio',B([5,7],['Bilangan pertama','Bilangan kedua']),'Dua bilangan berbanding 5 : 7. Jika bilangan pertama 15, bilangan kedua adalah ...',21,[25,35,12],'','15 ÷ 5 = 3 untuk setiap bagian. Bilangan kedua = 7 × 3 = 21.'],
+['sedang','Berbalik Nilai',T(['Pekerja','Hari'],[['4','6'],['8','?']]),'4 pekerja menyelesaikan suatu pekerjaan dalam 6 hari. Jika dikerjakan 8 pekerja, waktu yang diperlukan adalah ...',3,[12,6,2],'hari','Berbalik nilai: pekerja × hari tetap. 4 × 6 = 24 = 8 × x → x = 3 hari.'],
+['sedang','Perbandingan Umur',B([5,2],['Ayah','Anak']),'Umur ayah dan anak berbanding 5 : 2. Jika umur ayah 40 tahun, umur anak adalah ...',16,[8,20,100],'tahun','40 ÷ 5 = 8 untuk tiap bagian. Umur anak = 2 × 8 = 16 tahun.'],
+['sedang','Campuran',B([1,4],['Gula','Air']),'Larutan gula dibuat dengan perbandingan gula : air = 1 : 4. Jika volume larutan 250 mL, banyak gula adalah ...',50,[62.5,25,200],'mL','Jumlah bagian = 1 + 4 = 5. Gula = 1/5 × 250 = 50 mL.'],
+['sedang','Membagi Rasio',B([2,3],['Andi','Budi']),'Uang Andi dan Budi berbanding 2 : 3. Jika jumlah uang mereka Rp500.000, uang Budi adalah ...',300000,[200000,250000,400000],'Rp','Budi = 3/5 × 500.000 = Rp300.000.'],
+['sedang','Senilai',T(['Jarak (km)','Bensin (liter)'],[['90','6'],['150','?']]),'Mobil menghabiskan 6 liter bensin untuk menempuh 90 km. Untuk 150 km, bensin yang dibutuhkan adalah ...',10,[9,12,15],'liter','Tiap liter menempuh 90 ÷ 6 = 15 km. Untuk 150 km: 150 ÷ 15 = 10 liter.'],
+['sedang','Rasio',B([18,24],['Bagian pertama','Bagian kedua']),'Bentuk paling sederhana dari perbandingan 18 : 24 adalah ...','3 : 4',['2 : 3','4 : 3','1 : 4'],'','FPB dari 18 dan 24 adalah 6. 18 : 24 = 3 : 4.'],
+['sedang','Membagi Rasio',B([3,2],['Pensil','Buku']),'Perbandingan banyak pensil dan buku adalah 3 : 2. Jika ada 12 pensil, banyak buku adalah ...',8,[6,18,10],'buah','12 ÷ 3 = 4 untuk tiap bagian. Buku = 2 × 4 = 8 buah.'],
+['sedang','Skala',M('6 cm','1 : 200','? m'),'Panjang sebuah ruangan pada denah 6 cm dengan skala 1 : 200. Panjang sebenarnya adalah ...',12,[1,3,120],'m','6 × 200 = 1.200 cm = 12 m.'],
+['sulit','Membagi Rasio',B([2,3,5],['A','B','C']),'Uang Rp600.000 dibagikan kepada A, B, dan C dengan perbandingan 2 : 3 : 5. Bagian terbesar adalah ...',300000,[120000,180000,200000],'Rp','Jumlah bagian = 2 + 3 + 5 = 10. Bagian terbesar = 5/10 × 600.000 = Rp300.000.'],
+['sulit','Rasio Berantai',null,'Diketahui A : B = 3 : 4 dan B : C = 2 : 3. Perbandingan A : B : C adalah ...','3 : 4 : 6',['3 : 2 : 3','3 : 4 : 3','6 : 8 : 9'],'','Samakan nilai B. B : C = 2 : 3 dikali 2 menjadi 4 : 6. Maka A : B : C = 3 : 4 : 6.'],
+['sulit','Berbalik Nilai',T(['Pekerja','Hari'],[['8','15'],['12','?']]),'8 pekerja menyelesaikan suatu pekerjaan dalam 15 hari. Dengan 12 pekerja, pekerjaan selesai dalam ...',10,[8,12,22.5],'hari','8 × 15 = 120 = 12 × x → x = 10 hari.'],
+['sulit','Skala',M('8 cm','1 : 3.000.000','? km'),'Jarak dua kota pada peta 8 cm dengan skala 1 : 3.000.000. Jarak sebenarnya adalah ...',240,[24,2400,120],'km','8 × 3.000.000 = 24.000.000 cm = 240 km.'],
+['sulit','Kecepatan',T(['Waktu','Kecepatan'],[['2 jam','60 km/jam'],['3 jam','80 km/jam']]),'Seorang pengendara melaju 2 jam dengan kecepatan 60 km/jam, lalu 3 jam dengan kecepatan 80 km/jam. Kecepatan rata-ratanya adalah ...',72,[70,68,75],'km/jam','Jarak total = 2×60 + 3×80 = 120 + 240 = 360 km. Waktu total = 5 jam. Rata-rata = 360 ÷ 5 = 72 km/jam.'],
+['sulit','Campuran',B([3,5],['Cat merah','Cat putih']),'Cat merah dan putih dicampur dengan perbandingan 3 : 5 sehingga diperoleh 24 liter. Banyak cat putih adalah ...',15,[9,12,10],'liter','Jumlah bagian = 8. Cat putih = 5/8 × 24 = 15 liter.'],
+['sulit','Kesebangunan Rasio',T(['','Lebar','Panjang'],[['Asli','8 cm','12 cm'],['Diperbesar','12 cm','?']]),'Foto berukuran 8 cm × 12 cm diperbesar dengan perbandingan sisi yang sama. Jika lebar hasil cetak 12 cm, panjangnya adalah ...',18,[16,20,24],'cm','Lebar bertambah 12 ÷ 8 = 1,5 kali. Panjang baru = 12 × 1,5 = 18 cm.'],
+['sulit','Perbandingan Umur',B([7,2],['Ibu','Anak']),'Umur ibu dan anak berbanding 7 : 2 dengan selisih 30 tahun. Umur anak adalah ...',12,[6,18,24],'tahun','Selisih = 5 bagian = 30 tahun, jadi 1 bagian = 6. Umur anak = 2 × 6 = 12 tahun.'],
+['sulit','Senilai',T(['Telur (butir)','Harga'],[['12','Rp42.000'],['18','?']]),'Harga 12 butir telur Rp42.000. Harga 18 butir telur adalah ...',63000,[56000,84000,60000],'Rp','Harga per butir = 42.000 ÷ 12 = 3.500. 18 butir = 18 × 3.500 = Rp63.000.'],
+['sulit','Skala',M('12 cm','1 : 75','? m'),'Tinggi sebuah model gedung 12 cm dengan skala 1 : 75. Tinggi gedung sebenarnya adalah ...',9,[90,12,0.16],'m','12 × 75 = 900 cm = 9 m.'],
+['sulit','Gabungan Perbandingan',T(['Mesin','Jam kerja','Hasil (unit)'],[['5','8','400'],['8','10','?']]),'5 mesin yang bekerja 8 jam menghasilkan 400 unit. Jika 8 mesin bekerja 10 jam, hasilnya adalah ...',800,[640,500,1000],'unit','Hasil per mesin per jam = 400 ÷ (5 × 8) = 10 unit. Hasil = 8 × 10 × 10 = 800 unit.'],
+['sulit','Selisih Rasio',B([4,5],['A','B']),'Uang A dan B berbanding 4 : 5 dengan selisih Rp15.000. Uang A adalah ...',60000,[45000,75000,15000],'Rp','Selisih = 1 bagian = 15.000. Uang A = 4 × 15.000 = Rp60.000.'],
+['sulit','Skala',M('4,5 cm','1 : 2.000.000','? km'),'Jarak dua kota pada peta 4,5 cm dengan skala 1 : 2.000.000. Jarak sebenarnya adalah ...',90,[9,900,45],'km','4,5 × 2.000.000 = 9.000.000 cm = 90 km.'],
+['sulit','Membagi Rasio',B([2,3,4],['Potongan 1','Potongan 2','Potongan 3']),'Pita sepanjang 90 cm dipotong menjadi tiga bagian dengan perbandingan 2 : 3 : 4. Potongan terpendek adalah ...',20,[30,40,10],'cm','Jumlah bagian = 9, jadi 1 bagian = 90 ÷ 9 = 10 cm. Terpendek = 2 × 10 = 20 cm.'],
+['sulit','Membagi Rasio',B([3,5],['Baju','Celana']),'Harga baju dan celana berbanding 3 : 5. Jika harga baju Rp60.000, harga celana adalah ...',100000,[36000,80000,120000],'Rp','1 bagian = 60.000 ÷ 3 = 20.000. Harga celana = 5 × 20.000 = Rp100.000.'],
+['hots','Rasio Dinamis',B([3,4],['Bak A','Bak B']),'Air di bak A dan B berbanding 3 : 4. Jika 10 liter air dipindahkan dari B ke A, volume air kedua bak menjadi sama. Jumlah air semula adalah ...',140,[70,100,120],'liter','Misal A = 3k dan B = 4k. 3k + 10 = 4k − 10 → k = 20. Jumlah = 7k = 140 liter.'],
+['hots','Rasio Dinamis',B([5,3],['Ani','Budi']),'Kelereng Ani dan Budi berbanding 5 : 3. Setelah Ani memberi 4 kelereng kepada Budi, jumlah kelereng mereka sama. Jumlah seluruh kelereng adalah ...',32,[16,24,40],'buah','5k − 4 = 3k + 4 → 2k = 8 → k = 4. Jumlah = 8k = 32 buah.'],
+['hots','Campuran',B([3,1],['Susu','Air']),'Campuran 40 liter terdiri atas susu dan air berbanding 3 : 1. Berapa liter air yang harus ditambahkan agar perbandingannya menjadi 3 : 2?',10,[5,15,20],'liter','Susu = 30 L, air = 10 L. Agar 3 : 2, air harus 20 L, jadi tambahan = 20 − 10 = 10 liter.'],
+['hots','Pekerjaan',T(['Keterangan','Nilai'],[['Pekerja awal','6 orang'],['Rencana selesai','12 hari'],['Berhenti','2 orang, setelah hari ke-4']]),'Pekerjaan direncanakan selesai oleh 6 pekerja dalam 12 hari. Setelah 4 hari, 2 pekerja berhenti. Total waktu sampai pekerjaan selesai adalah ...',16,[14,12,18],'hari','Total pekerjaan = 6 × 12 = 72 orang-hari. Dalam 4 hari selesai 24, sisa 48. Dengan 4 pekerja: 48 ÷ 4 = 12 hari. Total = 4 + 12 = 16 hari.'],
+['hots','Gabungan Perbandingan',T(['Konsumsi','Jarak','Harga bensin'],[['12 km/liter','180 km','Rp10.000/liter']]),'Mobil menempuh 12 km tiap liter bensin. Biaya bensin untuk menempuh 180 km jika harga bensin Rp10.000 per liter adalah ...',150000,[120000,180000,200000],'Rp','Bensin = 180 ÷ 12 = 15 liter. Biaya = 15 × 10.000 = Rp150.000.'],
+['hots','Skala',M('5 cm × 3 cm','1 : 1.000','? m²'),'Sebuah lahan pada denah berskala 1 : 1.000 berukuran 5 cm × 3 cm. Luas lahan sebenarnya adalah ...',1500,[150,15000,750],'m²','Panjang = 5 × 1.000 = 5.000 cm = 50 m. Lebar = 3 × 1.000 = 3.000 cm = 30 m. Luas = 50 × 30 = 1.500 m².'],
+['hots','Kecepatan',T(['','Kecepatan'],[['Mobil A','60 km/jam'],['Mobil B','40 km/jam'],['Jarak awal','300 km']]),'Mobil A dan B berangkat bersamaan dari dua kota yang berjarak 300 km dan saling mendekat. Mereka bertemu setelah ...',3,[4,5,6],'jam','Kecepatan gabungan = 60 + 40 = 100 km/jam. Waktu = 300 ÷ 100 = 3 jam.'],
+['hots','Rasio Geometri',B([5,3],['Panjang','Lebar']),'Panjang dan lebar sebuah persegi panjang berbanding 5 : 3. Jika kelilingnya 64 cm, luasnya adalah ...',240,[160,192,300],'cm²','Keliling = 2(p + l) = 64 → p + l = 32 = 8 bagian, jadi 1 bagian = 4. p = 20 dan l = 12. Luas = 20 × 12 = 240 cm².'],
+['hots','Selisih Rasio',B([2,3,5],['A','B','C']),'Uang A, B, dan C berbanding 2 : 3 : 5. Jika uang C lebih banyak Rp90.000 daripada uang B, jumlah uang mereka adalah ...',450000,[300000,225000,900000],'Rp','C − B = 2 bagian = 90.000, jadi 1 bagian = 45.000. Jumlah = 10 × 45.000 = Rp450.000.'],
+['hots','Senilai',T(['','Tinggi','Bayangan'],[['Tiang','2 m','3 m'],['Pohon','?','12 m']]),'Pada waktu yang sama, tiang setinggi 2 m berbayangan 3 m. Jika pohon berbayangan 12 m, tinggi pohon adalah ...',8,[6,18,10],'m','Perbandingan tinggi : bayangan sama. 2/3 = x/12 → x = 2 × 12 ÷ 3 = 8 m.'],
+['olimpiade','Rasio Berantai',null,'Diketahui a : b = 2 : 3 dan b : c = 4 : 5. Jika a + b + c = 70, nilai c adalah ...',30,[25,20,35],'','Samakan b: a : b = 8 : 12 dan b : c = 12 : 15, sehingga a : b : c = 8 : 12 : 15 (35 bagian). 1 bagian = 70 ÷ 35 = 2. Maka c = 15 × 2 = 30.'],
+['olimpiade','Kecepatan',T(['Perjalanan','Kecepatan'],[['Pergi','60 km/jam'],['Pulang (rute sama)','40 km/jam']]),'Seseorang pergi dengan kecepatan 60 km/jam dan pulang melalui rute yang sama dengan kecepatan 40 km/jam. Kecepatan rata-rata seluruh perjalanan adalah ...',48,[50,52,45],'km/jam','Misal jarak satu arah 120 km: waktu pergi 2 jam, pulang 3 jam. Total 240 km ÷ 5 jam = 48 km/jam (bukan rata-rata biasa 50).'],
+['olimpiade','Campuran',T(['Wadah','Volume','Susu : Air'],[['A','20 L','1 : 3'],['B','30 L','2 : 3']]),'Isi wadah A dan B dicampur menjadi satu. Perbandingan susu : air pada campuran adalah ...','17 : 33',['3 : 7','1 : 2','13 : 37'],'','Wadah A: susu 5 L, air 15 L. Wadah B: susu 12 L, air 18 L. Campuran: susu 17 L dan air 33 L, jadi 17 : 33.'],
+['olimpiade','Rasio Aljabar',null,'Jika x : y = 3 : 4, perbandingan (2x + 3y) : (x + y) adalah ...','18 : 7',['9 : 7','6 : 5','12 : 7'],'','Misal x = 3k dan y = 4k. 2x + 3y = 6k + 12k = 18k, sedangkan x + y = 7k. Perbandingannya 18 : 7.'],
+['olimpiade','Debit',T(['Pipa','Waktu mengisi bak sampai penuh'],[['A','6 jam'],['B','4 jam']]),'Pipa A mengisi bak sampai penuh dalam 6 jam, pipa B dalam 4 jam. Jika kedua pipa dibuka bersamaan, bak penuh dalam ...',2.4,[5,2,3],'jam','Debit A = 1/6 dan debit B = 1/4 bak per jam. Bersama = 5/12 bak per jam. Waktu = 12/5 = 2,4 jam.']
+];
+const fmt=n=>n.toLocaleString('id-ID',{maximumFractionDigits:2});
+const QUESTIONS=RAW.map((r,i)=>{const [level,topic,vis,q,a,w,u,exp]=r;
+ const f=x=>typeof x==='number'?(u==='Rp'?'Rp'+fmt(x):fmt(x)+(u?' '+u:'')):x;
+ const opts=w.map(f);const ci=(i*3+1)%4;opts.splice(ci,0,f(a));return{level,topic,vis,q,opts,correct:ci,exp}});
+const LBL={sedang:'Sedang',sulit:'Sulit',hots:'HOTS',olimpiade:'Olimpiade'};
+
+function vis(v){
+ if(!v)return'';
+ if(v.t==='bar'){const tot=v.p.reduce((a,b)=>a+b,0),W=560,C=['#2E86AB','#D79A2C','#7B4FA6','#2F9E5B'];let x=20,s='';
+  v.p.forEach((p,i)=>{const w=W*p/tot;s+=`<rect x="${x}" y="42" width="${w}" height="50" rx="6" fill="${C[i]}" stroke="#fff" stroke-width="2"/><text x="${x+w/2}" y="74" text-anchor="middle" fill="#fff" font-size="20" font-weight="700">${p}</text><text x="${x+w/2}" y="30" text-anchor="middle" fill="#1B2430" font-size="14">${v.l[i]}</text>`;x+=w});
+  return`<div class="vz"><svg viewBox="0 0 600 110" role="img" aria-label="Diagram batang perbandingan">${s}</svg></div>`}
+ if(v.t==='tbl')return`<div class="vz"><table class="tb"><tr>${v.h.map(h=>`<th>${h}</th>`).join('')}</tr>${v.r.map(r=>`<tr>${r.map(c=>`<td class="${String(c).includes('?')?'q':''}">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+ if(v.t==='map')return`<div class="vz"><svg viewBox="0 0 600 140" role="img" aria-label="Diagram skala"><text x="20" y="22" font-size="14" fill="#1B2430">Pada peta / denah / model: <tspan font-weight="700">${v.d}</tspan></text><line x1="20" y1="38" x2="170" y2="38" stroke="#2E86AB" stroke-width="7" stroke-linecap="round"/><text x="20" y="72" font-size="14" fill="#1B2430">Sebenarnya: <tspan font-weight="700">${v.x}</tspan></text><line x1="20" y1="88" x2="560" y2="88" stroke="#D79A2C" stroke-width="7" stroke-linecap="round"/><text x="300" y="124" text-anchor="middle" font-size="14" fill="#5B6473">Skala ${v.s}</text></svg></div>`;
+ return''}
+
+const state={cur:0,ans:new Array(QUESTIONS.length).fill(null),done:false,score:0};
+const $=id=>document.getElementById(id),panel=$('panel'),ng=$('ng');
+const DUR=90*60,KEY='ujian-rasio-perbandingan-v1',HOME_URL='../index.html';
+let endAt=0,tick=null,running=false;
+
+/* ===== Pengiriman nilai remedial (hanya jika ada ?r=kelas|mapel) ===== */
+const id=new URLSearchParams(location.search).get('r');
+const TKEY='terkirim:'+(id||'');          // penanda lokal: nilai sudah tercatat (hemat 1 read)
+let sudah=false,tersimpan=false,percobaan=0;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+
+function pesan(teks){
+ let el=document.getElementById('pesanRemedial');
+ if(!el){el=Object.assign(document.createElement('div'),{id:'pesanRemedial'});el.setAttribute('role','status');
+  el.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:999;padding:12px;border-radius:8px;background:#0b2a5b;color:#fff;text-align:center';
+  document.body.append(el)}
+ el.textContent=teks}
+
+async function kirim(skor){
+ const n=Number(skor);
+ if(!id||sudah||!(n>=0&&n<=100))return;
+ sudah=true;
+ const lokal=lsGet(TKEY);
+ if(lokal!==null){tersimpan=true;return pesan('Nilai remedial sudah tercatat sebelumnya ('+lokal+').')}   // 0 read
+ const [kelas,mapel]=id.split('|').map(decodeURIComponent);
+ try{
+  const ref=db.doc('remedial/'+id);
+  const lama=await ref.get();                       // 1 read dokumen saja (bukan seluruh koleksi)
+  if(lama.exists){
+   tersimpan=true;lsSet(TKEY,String(lama.data().nilai));
+   return pesan('Nilai remedial sudah tercatat sebelumnya ('+lama.data().nilai+').')}
+  await ref.set({kelas,mapel,nilai:n,diubah:Date.now()});   // 1 write
+  tersimpan=true;lsSet(TKEY,String(n));
+  pesan('Nilai remedial tersimpan: '+n);
+ }catch(e){
+  pesan('Nilai gagal tersimpan: '+e.message);
+  if(++percobaan<3)setTimeout(()=>{sudah=false;kirim(n)},5000);   // coba lagi maksimal 3x
+  else sudah=false;                                               // sisanya lewat tombol Selesai
+ }
+}
+
+/* ===== Penyimpanan progres ujian ===== */
+function save(){lsSet(KEY,JSON.stringify({endAt,ans:state.ans,cur:state.cur,done:state.done}))}
+function clearSave(){lsDel(KEY)}
+// Jika pengerja berganti, buang jawaban tersimpan milik orang lain
+{const pemilik='pemilik:'+KEY;
+ if(lsGet(pemilik)!==(id||'')){lsSet(pemilik,id||'');clearSave()}}
+
+const tf=s=>Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+function tickFn(){const r=Math.max(0,Math.ceil((endAt-Date.now())/1000));$('tv').textContent=tf(r);$('tmr').className='timer'+(r<=300?' crit':r<=600?' warn':'');
+ if(r<=0){clearInterval(tick);$('mo').classList.add('hidden');state.done=true;results()}}
+function startTimer(resume){if(!resume)endAt=Date.now()+DUR*1000;running=true;save();clearInterval(tick);tick=setInterval(tickFn,250);tickFn()}
+QUESTIONS.forEach((q,i)=>{const b=document.createElement('button');b.type='button';b.className='nc '+q.level;b.textContent=i+1;b.setAttribute('aria-label','Soal '+(i+1)+', '+LBL[q.level]);b.onclick=()=>{state.cur=i;render()};ng.appendChild(b)});
+function upd(){const n=state.ans.filter(a=>a!==null).length;$('pf').style.width=Math.round(n/QUESTIONS.length*100)+'%';$('pl').textContent=n+' dari '+QUESTIONS.length+' soal terjawab';
+ ng.querySelectorAll('.nc').forEach((c,i)=>{c.classList.toggle('a',state.ans[i]!==null);c.classList.toggle('cur',i===state.cur&&!state.done)})}
+function confirmBox(msg,ok){const m=$('mo');$('mm').textContent=msg;m.classList.remove('hidden');
+ const y=$('yes'),n=$('no');const off=()=>{m.classList.add('hidden');y.onclick=n.onclick=null};y.onclick=()=>{off();ok()};n.onclick=off}
+function submit(){const un=state.ans.filter(a=>a===null).length;const go=()=>{state.done=true;results()};
+ un?confirmBox('Masih ada '+un+' soal belum dijawab. Tetap kumpulkan?',go):go()}
+$('bs').onclick=submit;
+function question(){
+ const i=state.cur,q=QUESTIONS[i];
+ panel.innerHTML=`<div class="card ${q.level}"><div class="br"><span class="chip ${q.level}">${LBL[q.level]}</span><span class="tc">${q.topic}</span></div>
+ <div class="qn">Soal ${i+1} dari ${QUESTIONS.length}</div>
+ ${vis(q.vis)}
+ <p class="qt">${q.q}</p>
+ <fieldset>${q.opts.map((o,k)=>`<label class="opt${state.ans[i]===k?' sel':''}"><input type="radio" name="o" value="${k}" ${state.ans[i]===k?'checked':''}><span class="ol">${'ABCD'[k]}.</span><span>${o}</span></label>`).join('')}</fieldset>
+ <div class="nb"><button type="button" class="bg" id="pv" ${i?'':'disabled'}>Sebelumnya</button>
+ <button type="button" class="bp ${q.level}" id="nx">${i===QUESTIONS.length-1?'Ke ringkasan':'Berikutnya'}</button></div></div>`;
+ panel.querySelectorAll('input').forEach(x=>x.onchange=e=>{state.ans[i]=+e.target.value;upd();save();panel.querySelectorAll('.opt').forEach((l,k)=>l.classList.toggle('sel',k===state.ans[i]))});
+ $('pv').onclick=()=>{state.cur--;render()};
+ $('nx').onclick=()=>i===QUESTIONS.length-1?submit():(state.cur++,render());
+}
+function results(){
+ clearInterval(tick);running=false;$('tmr').classList.add('hidden');$('fin').classList.remove('hidden');save();
+ const lv=['sedang','sulit','hots','olimpiade'],c={};lv.forEach(l=>c[l]={c:0,t:0});
+ let benar=0,salah=0,kosong=0;
+ QUESTIONS.forEach((q,i)=>{const a=state.ans[i];c[q.level].t++;
+  if(a===null)kosong++;else if(a===q.correct){c[q.level].c++;benar++}else salah++});
+ const sc=Math.round(benar/QUESTIONS.length*100),col=sc>=75?'var(--ok)':sc>=50?'var(--gold)':'var(--no)';state.score=sc;
+ $('side').classList.add('hidden');
+ panel.innerHTML=`<div class="rw"><h2>Hasil ujian</h2>
+ <div class="hero"><span class="n" style="color:${col}">${sc}</span><span class="o">nilai akhir · ${benar} dari ${QUESTIONS.length} soal benar</span></div>
+ <div class="st">
+  <div class="sb ok"><b>${benar}</b><span>Benar</span></div>
+  <div class="sb no"><b>${salah}</b><span>Salah</span></div>
+  <div class="sb"><b>${kosong}</b><span>Tidak dijawab</span></div>
+ </div>
+ <div class="bd">${lv.map(l=>`<div class="bdr"><span>${LBL[l]}</span><div class="bt"><div class="bf ${l}" style="width:${c[l].t?c[l].c/c[l].t*100:0}%"></div></div><span>${c[l].c}/${c[l].t}</span></div>`).join('')}</div>
+ <div class="fr"><button type="button" class="bp" id="fin2">Selesai</button></div></div>`;
+ $('fin2').onclick=()=>$('fin').onclick();
+ panel.scrollTo({top:0});
+ kirim(sc);   // dipanggil sekali saat hasil tampil (tanpa polling)
+}
+function render(){if(state.done){results();return}question();upd();if(running)save();panel.scrollTo({top:0})}
+
+// Tombol Selesai: kembali ke index
+$('fin').onclick=()=>{
+ if(id&&!tersimpan){pesan('Nilai belum tersimpan. Tunggu sebentar, lalu klik Selesai lagi.');kirim(state.score);return}
+ clearSave();location.href=HOME_URL};
+$('okb').onclick=()=>{$('intro').classList.add('hidden');startTimer()};
+addEventListener('beforeunload',e=>{if(running){e.preventDefault();e.returnValue=''}});
+addEventListener('keydown',e=>{if(!running)return;if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='r'))e.preventDefault()});
+(function(){try{const d=JSON.parse(lsGet(KEY)||'null');
+ if(d&&Array.isArray(d.ans)&&d.ans.length===QUESTIONS.length){state.ans=d.ans;state.cur=d.cur||0;endAt=d.endAt;$('intro').classList.add('hidden');
+  if(d.done||Date.now()>=endAt){state.done=true;render();return}
+  startTimer(true);render();return}}catch(e){}
+ render()})();
+</script>
+</body>
+</html>
