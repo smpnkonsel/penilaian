@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e8ebf4">
+<meta name="robots" content="noindex, nofollow">
+<title>Remedial — SMP Negeri 20 Konawe Selatan</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.googleapis.com">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="css/ujian.css">
+
+<!-- defer: tidak menahan tampilan halaman; tetap dimuat sebelum kerjakan.js -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+</head>
+
+<body>
+<div class="background"><div class="circle one"></div><div class="circle two"></div></div>
+
+<div class="app">
+
+ <header>
+  <div class="hrow">
+   <div class="brand">
+    <span class="mark">
+ <img src="assets/templat/logo.jpeg" alt="Logo SMP Negeri 20 Konawe Selatan">
+</span>
+    <span class="bt"><b>SMP Negeri 20 Konawe Selatan</b><small>Remedial</small></span>
+   </div>
+
+   <div class="hr">
+    <span class="title" id="ttl">Remedial</span>
+
+    <div class="timer hidden" id="tmr" role="timer">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
+     <span>Sisa waktu</span><b id="tv">0:00:00</b>
+    </div>
+
+    <button type="button" class="qs hidden" id="qs">Daftar soal</button>
+    <button type="button" class="fin hidden" id="fin">Keluar</button>
+   </div>
+  </div>
+
+  <p class="sub" id="sub">Baca petunjuk, lalu tekan OK untuk memulai remedial.</p>
+  <div class="strip"></div>
+ </header>
+
+ <div class="body">
+  <aside id="side" class="hidden" aria-label="Navigasi soal">
+   <div class="sc">
+    <div class="who"><b id="wn"></b><span id="wk"></span></div>
+
+    <h3>Progres</h3>
+    <div class="pt"><div class="pf" id="pf"></div></div>
+    <div class="pl" id="pl"></div>
+
+    <h3>Navigasi soal</h3>
+    <div class="ng" id="ng"></div>
+
+    <div class="lg">
+     <div class="li"><span class="dot d1"></span> Sudah dijawab</div>
+     <div class="li"><span class="dot d2"></span> Belum dijawab</div>
+     <div class="li"><span class="dot d3"></span> Ditandai ragu-ragu</div>
+    </div>
+   </div>
+
+   <div class="sf"><button class="bs" id="bs" type="button">Kumpulkan jawaban</button></div>
+  </aside>
+
+  <main id="panel" aria-live="polite"><p class="muat">Memuat…</p></main>
+ </div>
+</div>
+
+<div id="scrim"></div>
+
+<!-- Konfirmasi -->
+<div class="mo hidden" id="mo" role="dialog" aria-modal="true" aria-labelledby="mjudul">
+ <div class="mb">
+  <h3 id="mjudul">Kumpulkan jawaban?</h3>
+  <p id="mm"></p>
+  <div class="ma">
+   <button class="bg" id="no" type="button">Kembali</button>
+   <button class="bp" id="yes" type="button">Ya, kumpulkan</button>
+  </div>
+ </div>
+</div>
+
+<!-- Informasi + petunjuk -->
+<div class="mo hidden" id="intro" role="dialog" aria-modal="true" aria-labelledby="it">
+ <div class="mb big">
+  <div class="info">
+   <div class="info-row"><span>Mata Pelajaran</span><strong id="im">-</strong></div>
+   <div class="info-row"><span>Kelas</span><strong id="ik">-</strong></div>
+   <div class="info-row"><span>Nama</span><strong id="ir">-</strong></div>
+   <div class="info-row"><span>Waktu</span><strong id="ip">-</strong></div>
+  </div>
+
+  <h3 id="it">Petunjuk Mengerjakan Remedial</h3>
+  <ol>
+   <li>Remedial terdiri dari <b id="jq">0</b> soal (pilihan ganda, pilihan ganda kompleks, benar/salah, dan menjodohkan).</li>
+   <li>Waktu mengerjakan <b id="dm">0</b> menit sesuai pengaturan guru. Waktu <b>langsung berjalan</b> setelah kamu menekan tombol OK dan tidak dapat dihentikan.</li>
+   <li>Baca petunjuk di setiap soal. Pilihan ganda kompleks boleh memilih lebih dari satu jawaban, dan menjodohkan dikerjakan dengan memilih pasangan. Jawaban boleh diubah selama waktu masih ada.</li>
+   <li>Soal yang masih ragu bisa ditandai dengan tombol <b>Tandai ragu-ragu</b>, lalu dicek lagi lewat navigasi soal.</li>
+   <li>Di komputer/HP: pilih jawaban dengan menekan huruf di keyboard (komputer) atau mengetuk pilihan (HP). Pindah soal dengan panah kiri/kanan atau tombol <b>Sebelumnya/Berikutnya</b>.</li>
+   <li>Tekan <b>Kumpulkan jawaban</b> bila sudah selesai. Jika waktu habis, jawaban dikumpulkan otomatis.</li>
+   <li>Remedial dapat dikerjakan <b>paling banyak 3 kali</b> selama belum tuntas dan batas waktunya belum lewat. Yang dipakai adalah hasil terbaik.</li>
+  </ol>
+  <div class="ma"><button class="bp" id="okb" type="button">OK, mulai mengerjakan</button></div>
+ </div>
+</div>
+
+<div class="mo hidden" id="hasil" role="dialog" aria-modal="true" aria-labelledby="hh">
+ <div class="mb res" id="hs"></div>
+</div>
+
+<script>
+setTimeout(function () {
+  if (window.__ujianJalan) return;
+  var p = document.getElementById('panel');
+  if (p) p.innerHTML = '<p class="muat">Skrip remedial gagal dimuat. Buka Console (F12) untuk melihat file yang hilang, lalu pastikan semua file di folder js/ ada.</p>';
+}, 15000);
+</script>
+
+<script type="module" src="js/kerjakan.js?v=3"></script>
+</body>
+</html>

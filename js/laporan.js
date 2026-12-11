@@ -10,6 +10,12 @@
    Firestore pengaturan/bobot_nilai_akhir (dibaca 1x per sesi, ditulis hanya
    saat berubah). Menu Nilai Akhir dan Ketuntasan hanya membaca bobot itu.
 
+   ATURAN KOTAK KOSONG: kolom (TG, UH, STS, SAS, Praktik) dianggap ada bila
+   minimal satu siswa di kelas/mapel itu memiliki nilainya. Siswa yang
+   kotaknya kosong pada kolom yang ada dianggap belum mengumpulkan,
+   dan nilainya dihitung 0. Pembagi rata-rata = jumlah seluruh kolom di
+   kelompok itu, sama untuk semua siswa.
+
    Rumus:
      Ujian       = (rata STS&SAS x bobot UjianTulis + Praktik x bobot UjianPraktik)
                    / jumlah bobot yang ada nilainya
@@ -199,8 +205,12 @@ export function buatLaporan(ctx) {
 
     const baris = sis.map(s => {
       const sel = kolom.map(c => ambil(c, s));
+
+      // Rata-rata satu kelompok kolom: kotak kosong dihitung 0 (belum dikumpulkan).
+      // Pembagi = jumlah seluruh kolom di kelompok itu. Bila kelompok tidak punya
+      // kolom sama sekali, hasilnya null (komponen tidak dihitung).
       const rataGrup = g =>
-        rata(sel.filter((v, i) => v != null && grup(kolom[i].jenis) === g));
+        rata(sel.filter((v, i) => grup(kolom[i].jenis) === g).map(v => v ?? 0));
 
       const per = {
         Formatif: rataGrup("Formatif"),
@@ -209,7 +219,7 @@ export function buatLaporan(ctx) {
         Praktik: rataGrup("Praktik")
       };
 
-      // Ujian = STS&SAS (70) + Praktik (30); bagian yang kosong tidak dihitung,
+      // Ujian = STS&SAS (70) + Praktik (30); bagian yang tidak punya kolom tidak dihitung,
       // sehingga tanpa praktik Ujian = rata-rata STS dan SAS.
       let ju = 0, tu = 0;
       [["UjianTulis", "UjianTulis"], ["Praktik", "UjianPraktik"]].forEach(([nilai, kunciW]) => {
@@ -234,10 +244,9 @@ export function buatLaporan(ctx) {
       const rem = (hasilRem[idDocLama(s)] || hasilRem[idDoc(s)])?.nilai ?? null;
       if (akhir != null && rem != null && akhir < kk) akhir = Math.max(akhir, Math.min(rem, kk));
 
-      // Belum lengkap: ada kolom berbobot yang diisi siswa lain tetapi kosong untuk siswa ini
+      // Kolom berbobot yang kosong untuk siswa ini (dihitung 0). Hanya sebagai informasi.
       const kurang = kolom.filter((c, i) => bobotKolom(c.jenis) && sel[i] == null).map(labelKolom);
-      const cekStatus = v =>
-        v == null || kurang.length ? "Belum lengkap" : v >= kk ? "Tuntas" : "Belum tuntas";
+      const cekStatus = v => (v == null ? "Belum ada nilai" : v >= kk ? "Tuntas" : "Belum tuntas");
 
       return { s, sel, per, asli, akhir, rem, kurang, status: cekStatus(akhir), statusAsli: cekStatus(asli) };
     });
@@ -444,7 +453,8 @@ export function buatLaporan(ctx) {
             ${adaPraktik
               ? "Ujian = STS &amp; SAS dan Praktik sesuai bobot di dalam Ujian."
               : "Mapel ini tidak punya nilai praktik, jadi Ujian = rata-rata STS dan SAS."}
-            Bobot berlaku untuk mapel ini di semua kelas. Isi 0 untuk mengabaikan komponen.</p>
+            Bobot berlaku untuk mapel ini di semua kelas. Isi 0 untuk mengabaikan komponen.
+            <b>Kotak yang kosong (tanda -) dihitung 0 karena dianggap belum dikumpulkan.</b></p>
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
@@ -514,17 +524,17 @@ export function buatLaporan(ctx) {
         <div class="stats">
           <div><b>${tuntas}</b><span>Tuntas</span></div>
           <div><b>${belum}</b><span>Belum tuntas</span></div>
-          <div><b>${hitungStatus("Belum lengkap")}</b><span>Belum lengkap</span></div>
+          <div><b>${hitungStatus("Belum ada nilai")}</b><span>Belum ada nilai</span></div>
           <div><b>${persen}</b><span>Ketuntasan</span></div>
         </div>`;
 
-      const urut = { "Belum tuntas": 0, "Belum lengkap": 1, "Tuntas": 2 };
-      const kepala = ["No", "Nama Siswa", "Remedial", "Nilai Akhir", "Keterangan", "Nilai yang masih kosong"];
+      const urut = { "Belum tuntas": 0, "Belum ada nilai": 1, "Tuntas": 2 };
+      const kepala = ["No", "Nama Siswa", "Remedial", "Nilai Akhir", "Keterangan", "Kotak kosong (dihitung 0)"];
       const isi = [...baris]
         .sort((a, b) => urut[a.status] - urut[b.status])
         .map((b, i) => [String(i + 1), b.s.nama, tampil(b.rem), tampil(b.akhir), b.status, b.kurang.join(", ")]);
 
-      kartu("Ketuntasan", `${st.mp} · ${st.kl} · KKTP ${kk} · persentase dari siswa yang nilainya lengkap`,
+      kartu("Ketuntasan", `${st.mp} · ${st.kl} · KKTP ${kk} · kotak kosong dihitung 0`,
         kepala, isi, atas);
     });
   }

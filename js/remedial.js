@@ -1,16 +1,25 @@
 // ================================================================
 // MODUL REMEDIAL
 // - Mendeteksi kotak LM/TG dan UH yang KOSONG.
-// - Begitu nilai remedial siswa masuk, kotak kosong langsung diisi
-//   otomatis (maksimal KKTP). Tidak ada tombol "Terapkan".
+// - Siswa punya maksimal 3 kesempatan remedial; yang dipakai hasil TERBAIK.
+// - Nilai akhir baru = min(KKTP, nilai awal + kenaikan dari rumus di target.js).
+// - Begitu target tuntas tercapai, kotak kosong diisi otomatis dengan
+//   nilai yang dihitung mundur dari bobot Formatif/Sumatif/Ujian,
+//   sehingga nilai akhir di Rekap tepat sama dengan KKTP.
+// - Bila target belum tercapai, kotak TIDAK diisi (siswa tetap belum tuntas).
 // - Kotak yang sudah terisi (termasuk yang di bawah KKTP) tidak diubah.
 // - Tidak mengubah STS, SAS, dan Praktik.
 // - Daftar siswa mencakup: yang punya kotak kosong, yang sudah punya
 //   nilai remedial, dan yang nilai awalnya masih di bawah KKTP.
 // - Nilai awal memakai rumus & bobot yang sama dengan Rekap Nilai.
+// - Soal remedial diambil dari Bank Soal (koleksi "paketGuru").
+// - Waktu mengerjakan diatur guru di sini dan disimpan bersama soal
+//   di pengaturan/remedial → paketSoal["kelas|mapel"].menit
 // ================================================================
 
 import { db } from "./firebase.js";
+import { lihatPaket } from "./pratinjau-paket.js";
+import { naik } from "./target.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const keyS = s => String(s.nis || s.nama || "");
@@ -28,15 +37,14 @@ const angka = v => {
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 };
 
-const DAFTAR_SOAL = [
-  "Ujian matematika kelas 8.html",
-  "Ujian matematika kelas 9.html",
-  "remedial-informatika 8.html",
-  "remedial-informatika 9.html",
-];
+// Waktu mengerjakan remedial
+const MENIT_BAWAAN = 30;
+const MENIT_MIN = 5;
+const MENIT_MAKS = 240;
 
-const linkSoal = f =>
-  new URL("soal-soal/" + encodeURIComponent(f), location.href).href;
+// Jumlah kesempatan remedial (harus sama dengan kerjakan.js dan siswa.js)
+const MAKS_REMEDIAL = 3;
+const percobaan = d => !d ? 0 : (Number(d.percobaan) || (d.nilai != null ? 1 : 0));
 
 let siswa = [];
 let nilai = [];
@@ -44,6 +52,12 @@ let remedial = {};
 let atur = {};
 let bobotDoc = {};   // isi dokumen pengaturan/bobot_nilai_akhir (dari snapshot yang sama)
 let pilihanSoal = null;
+let pilihanMenit = null;   // nilai yang sedang diketik guru (belum dibagikan)
+let pilihanBatas = null;   // batas akhir yang sedang diketik guru (belum dibagikan)
+let membagikan = false;
+
+let paketBank = [];        // isi koleksi paketGuru (Bank Soal)
+let paketDimuat = false;
 
 // Penanda: data baru boleh diproses setelah semua koleksi
 // selesai dimuat dari server (mencegah menimpa nilai yang belum terbaca).
@@ -92,6 +106,12 @@ page.innerHTML = `
   border-radius:8px;
   padding:7px 10px;
 }
+#viewRemedial #rMenit {
+  width:110px;
+}
+#viewRemedial #rBatas {
+  width:210px;
+}
 #viewRemedial .rf button {
   cursor:pointer;
   min-height:36px;
@@ -99,6 +119,20 @@ page.innerHTML = `
 #viewRemedial button:disabled {
   opacity:.45;
   cursor:not-allowed;
+}
+#viewRemedial .rf button.sudah,
+#viewRemedial .rf button.sudah:disabled {
+  opacity:1;
+  color:#087f5b;
+  border-color:#087f5b;
+  background:#087f5b14;
+  font-weight:600;
+  cursor:default;
+}
+#viewRemedial .rbagi-info {
+  margin:-4px 0 12px;
+  font-size:13px;
+  opacity:.85;
 }
 #viewRemedial table {
   width:100%;
@@ -147,18 +181,30 @@ page.innerHTML = `
   </label>
 
   <label>
-    Soal remedial
+    Soal remedial (dari Bank Soal)
     <select id="rSoal"></select>
+  </label>
+
+  <label>
+    Waktu (menit)
+    <input type="number" id="rMenit" min="${MENIT_MIN}" max="${MENIT_MAKS}" step="5" inputmode="numeric">
+  </label>
+
+  <label>
+    Batas akhir mengerjakan (kosong = tanpa batas)
+    <input type="datetime-local" id="rBatas">
   </label>
 
   <button type="button" id="rBagi">
     Bagikan soal
   </button>
 
-  <a id="rLihat" target="_blank" rel="noopener">
+  <button type="button" id="rLihat">
     Pratinjau soal
-  </a>
+  </button>
 </div>
+
+<p class="rbagi-info" id="rBagiInfo"></p>
 
 <p id="rInfo" role="status"></p>
 
@@ -168,7 +214,7 @@ page.innerHTML = `
     <tr>
       <th>Nama siswa</th>
       <th>Nilai awal</th>
-      <th>Nilai remedial</th>
+      <th>Nilai remedial (terbaik)</th>
       <th>Nilai akhir</th>
       <th>Kotak kosong yang akan diisi</th>
       <th>Status</th>
@@ -181,10 +227,12 @@ page.innerHTML = `
 <p id="rMsg" role="alert"></p>
 
 <p class="msg">
-  Nilai remedial otomatis mengisi kotak Formatif (LM/TG) dan Sumatif (UH)
-  yang masih kosong (maksimal KKTP). Kotak yang sudah terisi tidak diubah.
-  STS, SAS, dan Praktik tidak diubah. Siswa yang nilainya masih di bawah KKTP
-  tetap ditampilkan, termasuk setelah kotaknya terisi.
+  Setiap siswa punya maksimal ${MAKS_REMEDIAL} kesempatan remedial dan yang dipakai adalah hasil terbaik.
+  Nilai akhir baru = nilai awal + kenaikan komponen yang di bawah nilai remedial (bobot 20/30/50), paling tinggi sebesar KKTP.
+  Begitu target tuntas tercapai, kotak Formatif (LM/TG) dan Sumatif (UH) yang masih kosong
+  terisi otomatis dengan nilai yang disesuaikan dengan bobot, sehingga nilai akhir sama dengan KKTP.
+  Bila target belum tercapai, kotak tidak diisi. Kotak yang sudah terisi tidak diubah.
+  STS, SAS, dan Praktik tidak diubah.
 </p>
 `;
 
@@ -213,6 +261,7 @@ menu.onclick = () => {
   document.getElementById("sidebarOverlay").classList.remove("show");
 
   render();
+  muatPaket().then(render);   // Bank Soal dibaca saat halaman Remedial dibuka
 };
 
 document.addEventListener("click", e => {
@@ -324,36 +373,194 @@ function bacaKonfigurasi(kl, mp) {
 }
 
 // ------------------------------------------------
+// WAKTU MENGERJAKAN
+// ------------------------------------------------
+
+// Waktu yang sudah tersimpan untuk kelas|mapel (yang dibaca halaman siswa).
+// Data lama tanpa "menit" dianggap 30 menit, sama seperti di halaman siswa.
+function menitTersimpan(kunci) {
+  if (!atur.paketSoal?.[kunci]) return null;
+  const n = Math.round(Number(atur.paketSoal[kunci].menit));
+  return n >= MENIT_MIN && n <= MENIT_MAKS ? n : MENIT_BAWAAN;
+}
+
+// Waktu awal untuk paket baru: dari Bank Soal bila ada, selain itu 30 menit.
+function menitPaket(p) {
+  const n = Math.round(Number(p?.menit ?? p?.durasi ?? p?.waktu));
+  return n >= MENIT_MIN && n <= MENIT_MAKS ? n : MENIT_BAWAAN;
+}
+
+// Nilai di kotak input (null bila tidak valid).
+function nilaiMenit() {
+  const v = $("rMenit").value;
+  if (v === "") return null;
+  const n = Math.round(Number(v));
+  return n >= MENIT_MIN && n <= MENIT_MAKS ? n : null;
+}
+
+// ------------------------------------------------
+// BATAS AKHIR MENGERJAKAN
+// ------------------------------------------------
+// Disimpan dalam milidetik di paketSoal["kelas|mapel"].batas (0 = tanpa batas).
+// Setelah lewat, tombol remedial hilang di halaman siswa dan soal tidak bisa dibuka.
+
+const dua = n => String(n).padStart(2, "0");
+
+const keInput = ms => {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return d.getFullYear() + "-" + dua(d.getMonth() + 1) + "-" + dua(d.getDate()) +
+    "T" + dua(d.getHours()) + ":" + dua(d.getMinutes());
+};
+
+const teksTanggal = ms => new Date(ms).toLocaleString("id-ID", {
+  day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
+});
+
+const batasTersimpan = kunci => Number(atur.paketSoal?.[kunci]?.batas) || 0;
+
+// 0 = kosong (tanpa batas), null = tidak valid
+function nilaiBatas() {
+  const v = $("rBatas").value;
+  if (!v) return 0;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+// Tombol Bagikan: "Bagikan soal" / "Bagikan ulang" / "✓ Sudah dibagikan"
+function aturTombol() {
+  const kl = $("rKl").value;
+  const mp = $("rMp").value;
+  const id = $("rSoal").value;
+  const kunci = kl + "|" + mp;
+  const menit = nilaiMenit();
+  const soalLama = atur.soal?.[kunci] || "";
+  const batas = nilaiBatas();
+  const sudah = !!id && soalLama === id && menitTersimpan(kunci) === menit &&
+    batasTersimpan(kunci) === batas;
+
+  const b = $("rBagi");
+  b.disabled = membagikan || sudah || !kl || !mp || !id || menit === null || batas === null;
+  b.classList.toggle("sudah", sudah && !membagikan);
+  b.textContent = membagikan ? "Membagikan…"
+    : sudah ? "✓ Sudah dibagikan"
+    : soalLama ? "Bagikan ulang"
+    : "Bagikan soal";
+  b.title = menit === null && id
+    ? `Isi waktu ${MENIT_MIN}–${MENIT_MAKS} menit`
+    : batas === null && id ? "Tanggal batas tidak valid" : "";
+
+  // Keterangan soal yang sedang aktif untuk siswa
+  const p = atur.paketSoal?.[kunci];
+  $("rBagiInfo").textContent = kl && mp && soalLama
+    ? "Sedang dibagikan ke siswa: " +
+      ([p?.jenis, p?.nama].filter(Boolean).join(" ") || "soal remedial") +
+      " · " + menitTersimpan(kunci) + " menit" +
+      (batasTersimpan(kunci)
+        ? " · batas " + teksTanggal(batasTersimpan(kunci)) +
+          (Date.now() > batasTersimpan(kunci) ? " (sudah lewat, siswa tidak bisa mengerjakan)" : "")
+        : " · tanpa batas tanggal") +
+      (!sudah && id ? " (ada perubahan yang belum dibagikan)" : "")
+    : "";
+}
+
+// ------------------------------------------------
+// BANK SOAL (koleksi paketGuru)
+// ------------------------------------------------
+
+const msWaktu = v => (v && typeof v.toMillis === "function" ? v.toMillis()
+  : v && v.seconds ? v.seconds * 1000 : Number(v) || 0);
+
+async function muatPaket() {
+  try {
+    const snap = await db.collection("paketGuru").get();
+    paketBank = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => msWaktu(b.dibuat) - msWaktu(a.dibuat));
+    paketDimuat = true;
+  } catch (e) {
+    console.error(e);
+    $("rMsg").textContent = "Gagal memuat Bank Soal: " + (e.message || e);
+    $("rMsg").className = "msg-error";
+  }
+}
+
+// "7A", "VIII B", "Kelas 9" -> 7, 8, 9
+function tingkatKelas(k) {
+  const m = String(k || "").trim().match(/^(?:kelas\s*)?(\d+|VIII|VII|IX)/i);
+  if (!m) return null;
+  const v = m[1].toUpperCase();
+  return Number(v) || { VII: 7, VIII: 8, IX: 9 }[v] || null;
+}
+
+// Paket yang cocok dengan kelas dan mapel; bila tidak ada yang cocok, tampilkan semua.
+function paketUntuk(kl, mp) {
+  if (!kl || !mp) return [];
+
+  const t = tingkatKelas(kl);
+  const mpN = normal(mp);
+
+  const cocok = paketBank.filter(p => {
+    const pm = normal(p.mapel || p.nama);
+    const mapelOk = pm && (pm === mpN || pm.includes(mpN) || mpN.includes(pm));
+    const tp = tingkatKelas(p.kelas);
+    return mapelOk && (!t || !tp || tp === t);
+  });
+
+  const hasil = (cocok.length ? cocok : paketBank).slice();
+
+  // Paket berjenis REM (remedial) diurutkan paling atas
+  return hasil.sort((a, b) => (b.jenis === "REM") - (a.jenis === "REM"));
+}
+
+const labelPaket = p =>
+  [p.jenis, p.nama].filter(Boolean).join(" ") +
+  (p.kelas ? " · Kelas " + p.kelas : "") +
+  (p.guruNama ? " · " + p.guruNama : "");
+
+// ------------------------------------------------
 // PERHITUNGAN NILAI
 // ------------------------------------------------
 
 // Rumus sama dengan Rekap Nilai (nilai akhir sebelum remedial):
 //   Ujian = (rata STS&SAS x bobot UjianTulis + Praktik x bobot UjianPraktik) / bobot yang ada nilainya
 //   Nilai = (Formatif x bF + Sumatif x bS + Ujian x bU) / bobot yang ada nilainya
-function nilaiAwal(s, kl, mp) {
+function nilaiAwal(s, kl, mp, rinci = false) {
   const w = bobotMapel(mp);
 
-  const punya = nilai.filter(n =>
-    n.kelas === kl && n.mapel === mp &&
-    ((s.studentId && n.studentId === s.studentId) || (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama))) &&
-    angka(n.nilai) !== null
-  );
+  const cocokSiswa = n =>
+    (s.studentId && n.studentId === s.studentId) ||
+    (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama));
 
-  const rataJenis = (...jenis) =>
-    avg(punya.filter(n => jenis.includes(n.jenis)).map(n => angka(n.nilai)));
+  const semua = nilai.filter(n => n.kelas === kl && n.mapel === mp && angka(n.nilai) !== null);
+  const milik = semua.filter(cocokSiswa);
+
+  // Kolom dianggap ada bila minimal satu siswa di kelas ini punya nilainya
+  // (sama dengan Rekap Nilai). Kotak kosong siswa ini dihitung 0.
+  const kolom = new Map();
+  semua.forEach(n => kolom.set(n.jenis + "|" + (n.tp || ""), { jenis: n.jenis, tp: n.tp || "" }));
+
+  const rataJenis = (...jenis) => {
+    const daftar = [...kolom.values()].filter(c => jenis.includes(c.jenis));
+    if (!daftar.length) return null;
+    return avg(daftar.map(c => {
+      const ada = milik.filter(n => n.jenis === c.jenis && (n.tp || "") === c.tp);
+      return ada.length ? angka(ada[ada.length - 1].nilai) : 0;
+    }));
+  };
 
   const gabung = pasangan => {
-    let jumlah = 0;
-    let total = 0;
-
+    let jumlah = 0, total = 0;
     pasangan.forEach(([v, b]) => {
       if (v == null || !b) return;
       jumlah += v * b;
       total += b;
     });
-
     return total ? jumlah / total : null;
   };
+
+  // rinci = true: kembalikan rata Formatif, Sumatif, Ujian (untuk rumus remedial)
+  if (rinci) return [rataJenis("Formatif"), rataJenis("Sumatif"), rataJenis("STS", "SAS")];
 
   const ujian = gabung([
     [rataJenis("STS", "SAS"), w.UjianTulis],
@@ -369,6 +576,82 @@ function nilaiAwal(s, kl, mp) {
   return akhir == null ? null : Math.round(akhir);
 }
 
+// Rincian nilai akhir mapel, dengan kotak target dianggap ikut menjadi kolom.
+// akhirDengan(v) = nilai akhir mentah (belum dibulatkan) bila semua kotak target diisi v.
+function rincianAwal(s, kl, mp, target = []) {
+  const w = bobotMapel(mp);
+
+  const cocokSiswa = n =>
+    (s.studentId && n.studentId === s.studentId) ||
+    (s.nis ? (n.nis ? n.nis === s.nis : n.nama === s.nama) : (!n.nis && n.nama === s.nama));
+
+  const semua = nilai.filter(n => n.kelas === kl && n.mapel === mp && angka(n.nilai) !== null);
+  const milik = semua.filter(cocokSiswa);
+
+  const kolom = new Map();
+  semua.forEach(n => kolom.set(n.jenis + "|" + (n.tp || ""), { jenis: n.jenis, tp: n.tp || "" }));
+  target.forEach(c => kolom.set(c.jenis + "|" + c.tp, { jenis: c.jenis, tp: c.tp }));
+  const adaTarget = new Set(target.map(c => c.jenis + "|" + c.tp));
+
+  // sum = jumlah nilai kotak yang sudah ada, n = jumlah kotak target, N = jumlah kolom
+  const bagian = (...jenis) => {
+    const daftar = [...kolom.entries()].filter(([, c]) => jenis.includes(c.jenis));
+    let sum = 0, n = 0;
+
+    daftar.forEach(([k, c]) => {
+      if (adaTarget.has(k)) { n++; return; }
+      const ada = milik.filter(x => x.jenis === c.jenis && (x.tp || "") === c.tp);
+      sum += ada.length ? angka(ada[ada.length - 1].nilai) : 0;
+    });
+
+    return { sum, n, N: daftar.length };
+  };
+
+  const rata = (b, v) => b.N ? (b.sum + b.n * v) / b.N : null;
+
+  const gabung = pasangan => {
+    let j = 0, t = 0;
+    pasangan.forEach(([v, b]) => {
+      if (v == null || !b) return;
+      j += v * b;
+      t += b;
+    });
+    return t ? j / t : null;
+  };
+
+  const tulis = bagian("STS", "SAS");
+  const praktik = bagian("Praktik");
+  const U = gabung([
+    [rata(tulis, 0), w.UjianTulis],
+    [rata(praktik, 0), w.UjianPraktik]
+  ]);
+
+  const F = bagian("Formatif");
+  const Sm = bagian("Sumatif");
+
+  const akhirDengan = v => gabung([
+    [rata(F, v), w.Formatif],
+    [rata(Sm, v), w.Sumatif],
+    [U, w.Ujian]
+  ]);
+
+  return { w, akhirDengan };
+}
+
+// Mencari nilai isian v untuk semua kotak kosong agar nilai akhir = targetAkhir.
+// v dibulatkan ke atas 2 desimal supaya setelah pembulatan di Rekap hasilnya tepat.
+function nilaiIsian(s, kl, mp, target, targetAkhir) {
+  const d = rincianAwal(s, kl, mp, target);
+  const a0 = d.akhirDengan(0);
+  const a1 = d.akhirDengan(100);
+
+  if (a0 == null || a1 == null || a1 <= a0) return null;
+  if (a0 >= targetAkhir) return { a0, v: 0 };
+
+  const v = (targetAkhir - a0) / ((a1 - a0) / 100);
+  return { a0, v: Math.min(100, Math.ceil(v * 100) / 100) };
+}
+
 // Daftar seluruh kotak LM/TG dan UH.
 function daftarKomponen(kl, mp) {
   const konfig = bacaKonfigurasi(kl, mp);
@@ -376,18 +659,12 @@ function daftarKomponen(kl, mp) {
 
   konfig.lm.forEach((jumlah, i) => {
     for (let t = 1; t <= jumlah; t++) {
-      hasil.push({
-        jenis: "Formatif",
-        tp: `LM ${i + 1} - TG ${t}`
-      });
+      hasil.push({ jenis: "Formatif", tp: `LM ${i + 1} - TG ${t}` });
     }
   });
 
   for (let i = 1; i <= konfig.sumatif; i++) {
-    hasil.push({
-      jenis: "Sumatif",
-      tp: `UH ${i}`
-    });
+    hasil.push({ jenis: "Sumatif", tp: `UH ${i}` });
   }
 
   return hasil;
@@ -403,10 +680,7 @@ function komponenPerluRemedial(s, kl, mp) {
   );
 
   return komponen.filter(c => {
-    const cocok = punya.filter(n =>
-      n.jenis === c.jenis && n.tp === c.tp
-    );
-
+    const cocok = punya.filter(n => n.jenis === c.jenis && n.tp === c.tp);
     const n = cocok.length ? cocok[cocok.length - 1] : null;
 
     // Perlu remedial hanya jika kotak belum terisi.
@@ -414,13 +688,15 @@ function komponenPerluRemedial(s, kl, mp) {
   });
 }
 
-// Nilai akhir yang ditampilkan (remedial dibatasi KKTP).
-function hitungAkhir(awal, r) {
-  if (r == null || angka(r) === null) return awal;
+// Nilai akhir yang ditampilkan: nilai awal + tambahan dari remedial terbaik, maksimal KKTP.
+function hitungAkhir(awal, doc, k, rata) {
+  if (awal == null || !doc || awal >= k) return awal;
 
-  const hasil = Math.min(angka(r), kktp());
+  const frac = doc.skor != null && doc.jumlahSoal
+    ? doc.skor / doc.jumlahSoal
+    : (angka(doc.nilai) ?? 0) / 100;
 
-  return awal == null ? hasil : Math.max(awal, hasil);
+  return Math.min(k, Math.round((awal + naik(rata, frac)) * 100) / 100);
 }
 
 // ------------------------------------------------
@@ -451,7 +727,8 @@ function pesertaSekarang(kl, mp) {
       const awal = nilaiAwal(s, kl, mp);
       const target = komponenPerluRemedial(s, kl, mp);
       const r = remedial[id]?.nilai ?? null;
-      const akhir = hitungAkhir(awal, r);
+      const akhir = hitungAkhir(awal, remedial[id], k, nilaiAwal(s, kl, mp, true));
+      const p = percobaan(remedial[id]);
 
       // belum    = nilai akhir sudah ada dan masih di bawah KKTP
       // menunggu = masih ada kotak kosong dan nilai remedial belum masuk
@@ -461,10 +738,8 @@ function pesertaSekarang(kl, mp) {
       else if (target.length > 0 && angka(r) === null) status = "menunggu";
       else status = "tuntas";
 
-      return { s, id, awal, target, r, akhir, status };
+      return { s, id, awal, target, r, akhir, p, status };
     })
-    // Tampilkan: ada kotak kosong, sudah punya nilai remedial,
-    // atau nilai akhirnya masih di bawah KKTP.
     .filter(d => d.target.length > 0 || d.r != null || d.status === "belum")
     .sort((a, b) =>
       URUT_STATUS[a.status] - URUT_STATUS[b.status] ||
@@ -500,29 +775,56 @@ function render() {
 
   const mp = $("rMp").value;
   const k = kktp();
+  const kunci = kl + "|" + mp;
 
-  const cocok = DAFTAR_SOAL.filter(f =>
-    f.toLowerCase().includes(mp.toLowerCase())
-  );
+  // Soal remedial dari Bank Soal
+  const kandidat = paketUntuk(kl, mp);
+  const soal = atur.soal?.[kunci] || "";
 
-  const pilihan = cocok.length ? cocok : DAFTAR_SOAL;
-  const soal = atur.soal?.[kl + "|" + mp] || "";
+  // Paket yang sudah dibagikan tetap muncul walau tidak lolos penyaringan
+  const tersimpan = paketBank.find(p => p.id === soal);
+  if (tersimpan && !kandidat.includes(tersimpan)) kandidat.unshift(tersimpan);
 
   $("rSoal").innerHTML =
-    '<option value="">Pilih soal</option>' +
-    pilihan.map(f =>
-      `<option value="${esc(f)}">${esc(f.replace(/\.html$/, ""))}</option>`
+    '<option value="">' +
+    (!kl || !mp ? "Pilih soal"
+      : !paketDimuat ? "Memuat Bank Soal…"
+      : kandidat.length ? "Pilih soal" : "Bank Soal masih kosong") +
+    "</option>" +
+    kandidat.map(p =>
+      `<option value="${esc(p.id)}">${esc(labelPaket(p))}</option>`
     ).join("");
 
   $("rSoal").value = pilihanSoal ?? soal;
-
-  $("rBagi").disabled = !kl || !mp || !$("rSoal").value;
-  $("rLihat").hidden = !$("rSoal").value;
-  $("rLihat").href = $("rSoal").value
-    ? linkSoal($("rSoal").value)
-    : "#";
-
   $("rSoal").disabled = !kl || !mp;
+
+  // Waktu mengerjakan: ketikan guru > waktu tersimpan > waktu dari Bank Soal > 30
+  const idSoal = $("rSoal").value;
+  $("rMenit").disabled = !kl || !mp;
+
+  if (pilihanMenit !== null) {
+    $("rMenit").value = pilihanMenit;
+  } else if (!kl || !mp || !idSoal) {
+    $("rMenit").value = "";
+  } else if (idSoal === soal) {
+    $("rMenit").value = menitTersimpan(kunci);
+  } else {
+    $("rMenit").value = menitPaket(paketBank.find(p => p.id === idSoal));
+  }
+
+  // Batas akhir: ketikan guru > batas tersimpan > kosong
+  $("rBatas").disabled = !kl || !mp;
+
+  if (pilihanBatas !== null) {
+    $("rBatas").value = pilihanBatas;
+  } else if (!kl || !mp || !idSoal || idSoal !== soal) {
+    $("rBatas").value = "";
+  } else {
+    $("rBatas").value = keInput(batasTersimpan(kunci));
+  }
+
+  $("rLihat").hidden = !idSoal;
+  aturTombol();
 
   const peserta = pesertaSekarang(kl, mp);
 
@@ -535,6 +837,10 @@ function render() {
       ? d.target.map(c => `<span>${esc(c.tp)}</span>`).join("")
       : "–";
 
+    const kesempatan = d.p
+      ? ` · remedial ${d.p}/${MAKS_REMEDIAL}${d.status === "belum" && d.p >= MAKS_REMEDIAL ? " (habis)" : ""}`
+      : "";
+
     return `
       <tr>
         <td>${esc(d.s.nama)}</td>
@@ -542,7 +848,7 @@ function render() {
         <td>${d.r == null ? "–" : esc(d.r)}</td>
         <td><b>${bulat(d.akhir)}</b></td>
         <td class="target">${target}</td>
-        <td>${LABEL_STATUS[d.status]}</td>
+        <td>${LABEL_STATUS[d.status]}${kesempatan}</td>
       </tr>
     `;
   }).join("");
@@ -557,7 +863,7 @@ function render() {
       ? `KKTP ${k} | ${peserta.length} siswa ditampilkan | ${belum} belum tuntas | ${menunggu} menunggu remedial | ${jumlahKotak} kotak kosong | ${siap} siswa sudah memiliki nilai remedial.`
       : "Semua siswa sudah tuntas dan tidak ada kotak LM/TG atau UH yang kosong.";
 
-  // Isi otomatis kotak kosong bila nilai remedial sudah masuk.
+  // Isi otomatis kotak kosong bila target tuntas sudah tercapai.
   terapkanOtomatis();
 }
 
@@ -567,14 +873,31 @@ function render() {
 
 $("rKl").onchange = $("rMp").onchange = () => {
   pilihanSoal = null;
+  pilihanMenit = null;
+  pilihanBatas = null;
   $("rMsg").textContent = "";
   render();
 };
 
 $("rSoal").onchange = () => {
   pilihanSoal = $("rSoal").value;
+  pilihanMenit = null;
+  pilihanBatas = null;
   $("rMsg").textContent = "";
   render();
+};
+
+// Mengetik waktu hanya memperbarui tombol (tidak menggambar ulang tabel)
+$("rMenit").oninput = () => {
+  pilihanMenit = $("rMenit").value;
+  $("rMsg").textContent = "";
+  aturTombol();
+};
+
+$("rBatas").oninput = () => {
+  pilihanBatas = $("rBatas").value;
+  $("rMsg").textContent = "";
+  aturTombol();
 };
 
 // ------------------------------------------------
@@ -582,27 +905,84 @@ $("rSoal").onchange = () => {
 // ------------------------------------------------
 
 $("rBagi").onclick = async () => {
-  const file = $("rSoal").value;
   const kl = $("rKl").value;
   const mp = $("rMp").value;
+  const p = paketBank.find(x => x.id === $("rSoal").value);
+  const menit = nilaiMenit();
 
-  if (!file || !kl || !mp) return;
+  if (!p || !kl || !mp || membagikan) return;
+
+  if (menit === null) {
+    $("rMsg").textContent = `Waktu mengerjakan harus ${MENIT_MIN}–${MENIT_MAKS} menit.`;
+    $("rMsg").className = "msg-error";
+    $("rMenit").focus();
+    return;
+  }
+
+  const batas = nilaiBatas();
+
+  if (batas === null) {
+    $("rMsg").textContent = "Tanggal batas akhir tidak valid.";
+    $("rMsg").className = "msg-error";
+    $("rBatas").focus();
+    return;
+  }
+
+  if (batas && batas <= Date.now()) {
+    $("rMsg").textContent = "Batas akhir harus berupa waktu yang akan datang.";
+    $("rMsg").className = "msg-error";
+    $("rBatas").focus();
+    return;
+  }
+
+  const kunci = kl + "|" + mp;
+  const salinan = {
+    id: p.id,
+    file: p.file,
+    sumber: p.sumber || "drive",
+    nama: p.nama || "",
+    jenis: p.jenis || "",
+    mapel: p.mapel || "",
+    menit,                    // waktu mengerjakan, dibaca halaman siswa
+    batas,                    // batas akhir (ms); 0 = tanpa batas
+    dibagikan: Date.now()
+  };
+
+  membagikan = true;
+  aturTombol();
 
   try {
     await db.doc("pengaturan/remedial").set({
-      soal: { [kl + "|" + mp]: file }
+      soal: { [kunci]: p.id },
+      // Salinan data yang dibutuhkan halaman siswa untuk memuat soal dari Drive
+      paketSoal: { [kunci]: salinan }
     }, { merge: true });
 
+    // Perbarui tampilan langsung tanpa menunggu snapshot
+    atur = {
+      ...atur,
+      soal: { ...(atur.soal || {}), [kunci]: p.id },
+      paketSoal: { ...(atur.paketSoal || {}), [kunci]: salinan }
+    };
+
     pilihanSoal = null;
-    $("rMsg").textContent = "Link remedial sudah dibagikan.";
+    pilihanMenit = null;
+    pilihanBatas = null;
+    $("rMsg").textContent = `Soal remedial sudah dibagikan (${menit} menit` +
+      (batas ? `, batas ${teksTanggal(batas)}` : ", tanpa batas tanggal") + ").";
     $("rMsg").className = "msg-success";
   } catch (err) {
     $("rMsg").textContent = "Gagal membagikan: " + err.message;
     $("rMsg").className = "msg-error";
+  } finally {
+    membagikan = false;
   }
 
   render();
 };
+
+$("rLihat").onclick = () =>
+  lihatPaket(paketBank.find(x => x.id === $("rSoal").value));
 
 // ------------------------------------------------
 // PENERAPAN OTOMATIS NILAI REMEDIAL
@@ -624,10 +1004,9 @@ async function terapkanOtomatis() {
   for (const [rid, r] of Object.entries(remedial)) {
     if (r.diterapkan || sudahCoba.has(rid)) continue;
 
-    const skor = angka(r.nilai);
     const kl = r.kelas;
     const mp = r.mapel;
-    if (skor === null || !kl || !mp) continue;
+    if (!kl || !mp || angka(r.nilai) === null) continue;
 
     const s = siswa.find(x => x.kelas === kl && idDoc(kl, mp, x) === rid);
     if (!s) continue;
@@ -635,8 +1014,28 @@ async function terapkanOtomatis() {
     const target = komponenPerluRemedial(s, kl, mp);
     if (!target.length) continue;
 
-    // KKTP harus mengikuti kelas + mapel masing-masing, bukan pilihan dropdown saat ini.
-    const hasil = Math.min(skor, kktp(kl, mp));
+    // KKTP dan bobot mengikuti kelas + mapel masing-masing, bukan pilihan dropdown saat ini.
+    const k = kktp(kl, mp);
+
+    // Tambahan poin dari hasil remedial TERBAIK
+    const frac = r.skor != null && r.jumlahSoal
+      ? r.skor / r.jumlahSoal
+      : angka(r.nilai) / 100;
+    const tambah = naik(nilaiAwal(s, kl, mp, true), frac);
+
+    // Nilai awal sama dengan yang tampil di Rekap (dibulatkan)
+    const awalTampil = nilaiAwal(s, kl, mp);
+    if (awalTampil == null) continue;
+    if (awalTampil >= k) { sudahCoba.add(rid); continue; }
+
+    // Target belum tercapai: kotak TIDAK diisi, tunggu percobaan berikutnya.
+    // (Sengaja tidak masuk sudahCoba agar diperiksa lagi saat data baru masuk.)
+    if (awalTampil + tambah + 1e-9 < k) continue;
+
+    // Target tercapai: hitung isian agar nilai akhir tepat KKTP.
+    const isian = nilaiIsian(s, kl, mp, target, k);
+    if (!isian) { sudahCoba.add(rid); continue; }
+    const hasil = isian.v;
 
     target.forEach(c => {
       // Pakai dokumen lama jika kotak sudah ada tetapi kosong,
@@ -675,35 +1074,24 @@ async function terapkanOtomatis() {
   sedangTerapkan = true;
 
   try {
-    // Maksimal 450 operasi per batch (batas Firestore 500).
-    for (let i = 0; i < perubahan.length; i += 450) {
-      const batch = db.batch();
-
-      for (const x of perubahan.slice(i, i + 450)) {
-        batch.set(db.collection("nilai").doc(x.id), x.data, { merge: true });
-      }
-
-      await batch.commit();
+    // Pembungkus db hanya menyediakan db.doc("koleksi/id"), jadi simpan satu per satu
+    // (dalam kelompok kecil agar tidak membebani koneksi).
+    for (let i = 0; i < perubahan.length; i += 20) {
+      await Promise.all(perubahan.slice(i, i + 20).map(x =>
+        db.doc("nilai/" + x.id).set(x.data, { merge: true })
+      ));
     }
 
     // Tandai agar tidak diisi ulang jika guru mengosongkan kotak lagi.
-    for (let i = 0; i < tandai.length; i += 450) {
-      const batch = db.batch();
-
-      for (const rid of tandai.slice(i, i + 450)) {
-        batch.set(
-          db.collection("remedial").doc(rid),
-          { diterapkan: Date.now() },
-          { merge: true }
-        );
-      }
-
-      await batch.commit();
+    for (let i = 0; i < tandai.length; i += 20) {
+      await Promise.all(tandai.slice(i, i + 20).map(rid =>
+        db.doc("remedial/" + rid).set({ diterapkan: Date.now() }, { merge: true })
+      ));
     }
 
     $("rMsg").textContent =
       `✓ Otomatis mengisi ${perubahan.length} kotak kosong ` +
-      `untuk ${jumlahSiswa} siswa.`;
+      `untuk ${jumlahSiswa} siswa (nilai akhir = KKTP).`;
     $("rMsg").className = "msg-success";
 
   } catch (err) {

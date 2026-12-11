@@ -3,6 +3,7 @@ import { buatDataSiswa } from "./datasiswa.js";
 import { buatLjk } from "./ljk.js";
 import { buatNilai } from "./nilai.js";
 import { buatLaporan } from "./laporan.js";
+import { buatBankSoal } from "./banksoal.js";
 
 /* =====================================================================
    Penilaian Guru
@@ -30,7 +31,6 @@ const DAFTAR_MAPEL = [
   "Informatika",
   "Seni Budaya"
 ];
-
 const db = fdb;
 let siswa = [];
 let nilai = [];
@@ -179,6 +179,7 @@ function mulai() {
 const namaHalaman = {
   beranda: "Dashboard",
   siswa: "Data Siswa",
+  banksoal: "Bank Soal",
   nilai: "Input Nilai",
   ljk: "Koreksi LJK",
   rekap: "Rekap Nilai",
@@ -290,12 +291,18 @@ const rSiswa = buatDataSiswa({
   nilai: () => nilai
 });
 
+// Modul Bank Soal (js/banksoal.js)
+const rBankSoal = buatBankSoal({
+  $, esc, toast, db, stamp,
+  daftarMapel: DAFTAR_MAPEL
+});
+
 function render() {
   if (!ready) {
     $("view").innerHTML = '<div class="card msg">Memuat data…</div>';
     return;
   }
-  const halaman = { beranda: rBeranda, siswa: rSiswa, nilai: rNilai, ljk: rLjk, ...laporan };
+const halaman = { beranda: rBeranda, siswa: rSiswa, nilai: rNilai, ljk: rLjk, banksoal: rBankSoal, ...laporan };
   halaman[page]();
 }
 
@@ -316,6 +323,7 @@ function rBeranda() {
       <p class="t">Menu</p>
       <div class="menu">
         <div class="m" data-go="siswa"><div class="i">👥</div><b>Data Siswa</b><small>Impor dan kelola</small></div>
+        <div class="m" data-go="banksoal"><div class="i">📚</div><b>Bank Soal</b><small>Tambah dan lihat paket soal</small></div>
         <div class="m" data-go="nilai"><div class="i">✏️</div><b>Input Nilai</b><small>LM, TG, UH, STS, SAS</small></div>
         <div class="m" data-go="ljk"><div class="i">📷</div><b>Koreksi LJK</b><small>Pindai lembar jawaban</small></div>
         <div class="m" data-go="rekap"><div class="i">📊</div><b>Rekap Nilai</b><small>Semua nilai per kelas</small></div>

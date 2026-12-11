@@ -1,0 +1,306 @@
+/* =====================================================
+   SIDEBAR.CSS — Sidebar KW Learning (admin dan guru)
+   Desain neumorphism, sama dengan neumorph.css.
+   Dipakai bersama js/sidebar-awal.js.
+   Logo: ../templat/logo.jpeg (alamat dihitung dari folder css/).
+===================================================== */
+
+/* Lebar sidebar sedikit lebih ramping di layar menengah.
+   html:root dipakai agar menang atas :root di neumorph.css. */
+@media (min-width: 821px) and (max-width: 1100px) {
+  html:root { --sw: 232px; }
+}
+
+#sb {
+  --sb-bg:    #E9ECF5;
+  --sb-dark:  rgba(163, 177, 198, .65);
+  --sb-light: #FFFFFF;
+  --sb-text:  #3A4153;
+  --sb-muted: #6B7388;
+  --sb-accent:#2B86E8;
+  --sb-warn:  #D9534F;
+  --sb-garis: rgba(138, 146, 166, .25);
+
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sw, 260px);
+  height: 100vh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: auto; /* posisi scroll dipulihkan langsung, bukan menggulir pelan */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding:
+    calc(18px + env(safe-area-inset-top, 0px))
+    12px
+    calc(14px + env(safe-area-inset-bottom, 0px))
+    calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 40;
+  color: var(--sb-text);
+  font-family: 'Poppins', 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: var(--sb-bg);
+  box-shadow: 8px 0 18px -10px var(--sb-dark);
+  transition: transform .25s ease;
+}
+
+#sb *, #sb *::before, #sb *::after { box-sizing: border-box; }
+
+@media (prefers-color-scheme: dark) {
+  #sb {
+    --sb-bg:    #222836;
+    --sb-dark:  rgba(8, 11, 18, .7);
+    --sb-light: rgba(255, 255, 255, .055);
+    --sb-text:  #E6E9F2;
+    --sb-muted: #9AA4BA;
+    --sb-accent:#5EA8F5;
+    --sb-warn:  #F08A86;
+    --sb-garis: rgba(143, 153, 176, .22);
+  }
+}
+
+/* ---------- Merek + logo ---------- */
+
+#sb .brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2px 4px 14px;
+  margin-bottom: 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 18px;
+}
+
+#sb .brand:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 3px; }
+
+#sb .logo {
+  width: clamp(60px, 9vh, 78px);
+  height: clamp(60px, 9vh, 78px);
+  margin-bottom: 10px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--sb-bg) url(../templat/logo.jpeg) center / contain no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+  box-shadow: 6px 6px 12px var(--sb-dark), -6px -6px 12px var(--sb-light);
+}
+
+#sb .bt { min-width: 0; max-width: 100%; }
+
+#sb .brand h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--sb-text);
+  overflow-wrap: anywhere;
+}
+
+#sb .brand small {
+  display: block;
+  margin-top: 4px;
+  color: var(--sb-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---------- Menu ---------- */
+
+#sb nav { display: flex; flex-direction: column; gap: 5px; flex: 1; padding: 2px 2px 10px; }
+
+#sb .grp {
+  margin: 12px 0 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--sb-muted);
+}
+
+#sb nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  color: var(--sb-text);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+  transition: box-shadow .15s, color .15s;
+}
+
+#sb nav a:hover { box-shadow: 4px 4px 9px var(--sb-dark), -4px -4px 9px var(--sb-light); }
+
+#sb nav a:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
+
+#sb nav a.on {
+  color: var(--sb-accent);
+  font-weight: 600;
+  box-shadow: inset 4px 4px 9px var(--sb-dark), inset -4px -4px 9px var(--sb-light);
+}
+
+#sb .ico {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--sb-bg);
+  box-shadow: 3px 3px 6px var(--sb-dark), -3px -3px 6px var(--sb-light);
+}
+
+#sb nav a.on .ico { box-shadow: none; }
+
+#sb .ico svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sb .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#sb nav a.keluar { margin-top: 12px; color: var(--sb-warn); }
+
+/* ---------- Status koneksi ---------- */
+
+.sbf {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 6px 0;
+  margin-top: 6px;
+  border-top: 1px solid var(--sb-garis);
+  font-size: 12px;
+}
+
+#sb .sbf { color: var(--sb-muted); }
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sb-muted, #8A92A6);
+  opacity: .7;
+}
+
+.dot.on { background: #2FA36B; box-shadow: 0 0 8px #2FA36B; opacity: 1; }
+
+/* ---------- Tirai (layar kecil) ---------- */
+
+#scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(10, 16, 28, .5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+
+/* Tombol menu cadangan: muncul hanya bila halaman tidak punya #burger. */
+.sb-toggle {
+  display: none;
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  z-index: 30;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 14px;
+  background: #E9ECF5;
+  color: #3A4153;
+  font-size: 18px;
+  cursor: pointer;
+  box-shadow: 5px 5px 11px rgba(163, 177, 198, .65), -5px -5px 11px #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sb-toggle {
+    background: #222836;
+    color: #E6E9F2;
+    box-shadow: 5px 5px 11px rgba(8, 11, 18, .7), -5px -5px 11px rgba(255, 255, 255, .055);
+  }
+}
+
+/* ---------- Layar kecil: sidebar jadi laci geser ---------- */
+
+@media (max-width: 820px) {
+  #sb {
+    transform: translateX(-105%);
+    width: min(86vw, 290px);
+    box-shadow: none;
+    visibility: hidden;
+    transition: transform .25s ease, visibility 0s linear .25s;
+  }
+  body.open #sb {
+    transform: none;
+    visibility: visible;
+    transition: transform .25s ease, visibility 0s;
+    box-shadow: 14px 0 30px -12px rgba(0, 0, 0, .45);
+  }
+  body.open #scrim { opacity: 1; pointer-events: auto; }
+  body.open { overflow: hidden; }
+  .sb-toggle { display: grid; place-items: center; }
+  body:has(.sb-toggle) #mn { padding-top: 62px; }
+}
+
+/* Ponsel kecil */
+@media (max-width: 380px) {
+  #sb { width: min(88vw, 270px); padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: 10px; }
+  #sb nav a { font-size: 13.5px; }
+}
+
+/* Layar pendek (ponsel mendatar): rapatkan agar menu muat */
+@media (max-height: 640px) {
+  #sb { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  #sb .brand { flex-direction: row; text-align: left; gap: 12px; padding-bottom: 10px; margin-bottom: 8px; }
+  #sb .logo { margin-bottom: 0; width: 52px; height: 52px; flex: none; }
+  #sb .brand h1 { font-size: 17px; }
+  #sb nav { gap: 3px; }
+  #sb nav a { padding: 7px 10px; }
+  #sb .grp { margin-top: 8px; }
+  #sb nav a.keluar { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sb, #scrim, #sb nav a { transition: none !important; }
+}
+
+/* =====================================================
+   ANTI-KEDIP ANTAR HALAMAN
+   Chrome/Edge terbaru: sidebar dianggap elemen yang sama
+   di halaman lama dan baru, jadi tidak terlihat hilang
+   lalu muncul lagi. Browser lain mengabaikan blok ini.
+===================================================== */
+
+@view-transition { navigation: auto; }
+
+#sb { view-transition-name: sidebar; }
+
+::view-transition-group(sidebar) { animation: none; }
+::view-transition-old(sidebar)   { display: none; }
+::view-transition-new(sidebar)   { animation: none; }
+
+/* Hanya area konten yang berganti, singkat */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .12s; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+}
