@@ -19,7 +19,7 @@
 
 import { db } from "./firebase.js";
 import { lihatPaket } from "./pratinjau-paket.js";
-import { naik } from "./target.js";
+import { naik, akhirRemedial } from "./target.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const keyS = s => String(s.nis || s.nama || "");
@@ -560,12 +560,14 @@ function nilaiAwal(s, kl, mp, rinci = false) {
   };
 
   // rinci = true: kembalikan rata Formatif, Sumatif, Ujian (untuk rumus remedial)
-  if (rinci) return [rataJenis("Formatif"), rataJenis("Sumatif"), rataJenis("STS", "SAS")];
-
   const ujian = gabung([
     [rataJenis("STS", "SAS"), w.UjianTulis],
     [rataJenis("Praktik"), w.UjianPraktik]
   ]);
+
+  // rinci = true: rata Formatif, Sumatif, Ujian (sama dengan Rekap)
+  if (rinci) return [rataJenis("Formatif"), rataJenis("Sumatif"), ujian]
+    .map(v => v == null ? null : Math.round(v * 100) / 100);
 
   const akhir = gabung([
     [rataJenis("Formatif"), w.Formatif],
@@ -690,13 +692,7 @@ function komponenPerluRemedial(s, kl, mp) {
 
 // Nilai akhir yang ditampilkan: nilai awal + tambahan dari remedial terbaik, maksimal KKTP.
 function hitungAkhir(awal, doc, k, rata) {
-  if (awal == null || !doc || awal >= k) return awal;
-
-  const frac = doc.skor != null && doc.jumlahSoal
-    ? doc.skor / doc.jumlahSoal
-    : (angka(doc.nilai) ?? 0) / 100;
-
-  return Math.min(k, Math.round((awal + naik(rata, frac)) * 100) / 100);
+  return akhirRemedial(awal, rata, doc, k);
 }
 
 // ------------------------------------------------
@@ -1011,7 +1007,10 @@ async function terapkanOtomatis() {
     const s = siswa.find(x => x.kelas === kl && idDoc(kl, mp, x) === rid);
     if (!s) continue;
 
-    const target = komponenPerluRemedial(s, kl, mp);
+    // Hanya isi kolom yang sudah dipakai di kelas ini, agar nilai siswa lain tidak turun
+    const target = komponenPerluRemedial(s, kl, mp).filter(c => nilai.some(n =>
+      n.kelas === kl && n.mapel === mp && n.jenis === c.jenis && n.tp === c.tp &&
+      angka(n.nilai) !== null));
     if (!target.length) continue;
 
     // KKTP dan bobot mengikuti kelas + mapel masing-masing, bukan pilihan dropdown saat ini.

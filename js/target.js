@@ -20,3 +20,13 @@ export function targetRemedial(rata, asli, k) {
   }
   return null;
 }
+
+// Satu-satunya rumus nilai akhir setelah remedial (maksimal KKTP)
+export function akhirRemedial(asli, rata, doc, k) {
+  if (asli == null || !doc || doc.nilai == null || asli >= k) return asli;
+  const frac = doc.skor != null && doc.jumlahSoal
+    ? doc.skor / doc.jumlahSoal
+    : Number(doc.nilai) / 100;
+  const r = rata.map(v => v == null ? v : Math.round(v * 100) / 100);
+  return Math.min(k, Math.round((asli + naik(r, frac)) * 100) / 100);
+}

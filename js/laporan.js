@@ -23,6 +23,7 @@
      Nilai akhir = (Formatif x bF + Sumatif x bS + Ujian x bU) / jumlah bobot
    ===================================================================== */
 import { db } from "./firebase.js";
+import { akhirRemedial } from "./target.js";
 
 // Komponen nilai akhir. Ujian = STS, SAS, dan Praktik (bila ada).
 const KOMPONEN = [
@@ -47,7 +48,7 @@ const komponen = jenis => (grup(jenis) === "UjianTulis" || jenis === "Praktik" ?
 const KUNCI_BOBOT = "bobot_nilai_akhir";            // lama (localStorage, global)
 const KUNCI_CACHE = "bobot_nilai_akhir_cache";       // cache salinan Firestore
 const DOK_BOBOT = "pengaturan/bobot_nilai_akhir";    // Firestore
-const CEK_REKAP = ["formatif", "sumatif", "ujian", "praktik", "asli", "remedial", "akhir", "kktp"];
+const CEK_REKAP = ["formatif", "sumatif", "ujian", "praktik", "asli", "remedial", "akhir", "kktp", "rencana"];
 
 const rata = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const tampil = n => (n == null ? "-" : String(Math.round(n * 100) / 100));
@@ -206,6 +207,7 @@ export function buatLaporan(ctx) {
     const baris = sis.map(s => {
       const sel = kolom.map(c => ambil(c, s));
 
+      const rinci = sel => {
       // Rata-rata satu kelompok kolom: kotak kosong dihitung 0 (belum dikumpulkan).
       // Pembagi = jumlah seluruh kolom di kelompok itu. Bila kelompok tidak punya
       // kolom sama sekali, hasilnya null (komponen tidak dihitung).
@@ -236,19 +238,43 @@ export function buatLaporan(ctx) {
         total += w[k.id];
       });
 
+      return { per, mentah: total ? jumlah / total : null };
+      };
+      const { per, mentah } = rinci(sel);
+
       // asli = nilai akhir tanpa remedial; akhir = setelah remedial (bila ada)
-      const asli = total ? Math.round(jumlah / total) : null;
+      const asli = mentah == null ? null : Math.round(mentah);
       let akhir = asli;
 
       // Remedial menaikkan nilai akhir, paling tinggi sebesar KKTP
-      const rem = (hasilRem[idDocLama(s)] || hasilRem[idDoc(s)])?.nilai ?? null;
-      if (akhir != null && rem != null && akhir < kk) akhir = Math.max(akhir, Math.min(rem, kk));
+      const h = hasilRem[idDocLama(s)] || hasilRem[idDoc(s)];
+      const rem = h?.nilai ?? null;
+      akhir = akhirRemedial(asli, [per.Formatif, per.Sumatif, per.Ujian], h, kk);
 
       // Kolom berbobot yang kosong untuk siswa ini (dihitung 0). Hanya sebagai informasi.
       const kurang = kolom.filter((c, i) => bobotKolom(c.jenis) && sel[i] == null).map(labelKolom);
       const cekStatus = v => (v == null ? "Belum ada nilai" : v >= kk ? "Tuntas" : "Belum tuntas");
 
-      return { s, sel, per, asli, akhir, rem, kurang, status: cekStatus(akhir), statusAsli: cekStatus(asli) };
+      // Rencana isian kotak kosong, dijalankan kerjakan.js bila siswa tuntas
+      let rencana = null;
+      const kosong = kolom.map((c, i) => i).filter(i =>
+        sel[i] == null && ["Formatif", "Sumatif"].includes(kolom[i].jenis));
+      if (asli != null && asli < kk && kosong.length) {
+        const isi = v => sel.map((x, i) => kosong.includes(i) ? v : x);
+        const a0 = rinci(isi(0)).mentah, a1 = rinci(isi(100)).mentah;
+        const v = a1 > a0 ? Math.ceil((kk - a0) / (a1 - a0) * 10000) / 100 : 101;
+        if (v >= 0 && v <= 100) {
+          const p = rinci(isi(v)).per;
+          rencana = JSON.stringify({
+            nilai: v,
+            kotak: kosong.map(i => [kolom[i].jenis, kolom[i].tp]),
+            formatif: bulat(p.Formatif),
+            sumatif: bulat(p.Sumatif)
+          });
+        }
+      }
+
+      return { s, sel, per, rencana, asli, akhir, rem, kurang, status: cekStatus(akhir), statusAsli: cekStatus(asli) };
     });
 
     return { kolom, baris, kk, w, asing, adaPraktik };
@@ -269,7 +295,8 @@ export function buatLaporan(ctx) {
     asli: b.asli,
     remedial: b.rem,
     akhir: b.akhir,
-    kktp: kk
+    kktp: kk,
+    rencana: b.rencana
   });
 
   function beda(b, kk) {

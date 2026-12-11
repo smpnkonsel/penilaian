@@ -7,11 +7,11 @@
 //
 // ATURAN REMEDIAL
 //  - Maksimal 3 kesempatan. Yang dipakai adalah hasil TERBAIK.
-//  - Nilai akhir baru = min(KKTP, nilai awal + (skor/jumlah soal) x 50)
+//  - Nilai akhir baru = akhirRemedial() di target.js (maksimal KKTP)
 //  - Siswa yang mencapai target tepat mendapat nilai akhir = KKTP.
 //  - Bila 3 kesempatan habis dan belum mencapai target: tetap Belum Tuntas.
 import "./firebase.js"; // hanya untuk menginisialisasi app Firebase
-import { naik, targetRemedial } from "./target.js";
+import { targetRemedial, akhirRemedial } from "./target.js";
 import { getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, query, where, limit
@@ -30,11 +30,6 @@ const r2 = v => Math.round(v * 100) / 100;
 
 // Jumlah percobaan yang sudah tercatat (dokumen lama tanpa "percobaan" dihitung 1)
 const percobaan = h => !h ? 0 : (Number(h.percobaan) || (h.nilai != null ? 1 : 0));
-
-// Hasil remedial terbaik dalam bentuk pecahan 0-1
-const fracRem = h => !h ? null
-  : h.skor != null && h.jumlahSoal ? h.skor / h.jumlahSoal
-  : h.nilai != null ? h.nilai / 100 : null;
 
 // Nilai akhir yang ditampilkan: bila di bawah KKTP tidak boleh tampil sama dengan KKTP
 const tampil = r => {
@@ -234,12 +229,10 @@ function susun(s) {
       const asli = d.asli ?? d.akhir;
       const h = hasilRem[idRem(s, d.mapel)];
       const rata = [d.formatif, d.sumatif, d.ujian];
-      const frac = fracRem(h);
-      const t = asli != null && asli < k && frac != null ? naik(rata, frac) : null;
-      const akhir = t != null ? Math.min(k, r2(asli + t)) : asli;
+      const akhir = akhirRemedial(asli, rata, h, k);
       return {
         mp: d.mapel, formatif: d.formatif, sumatif: d.sumatif, ujian: d.ujian, praktik: d.praktik,
-        rem: h?.nilai ?? null, tambah: t, asli, akhir, k, rata
+        rem: h?.nilai ?? d.remedial ?? null, asli, akhir, k, rata
       };
     })
     .filter(r => r.akhir != null)
@@ -383,11 +376,11 @@ $("tb").addEventListener("click", e => {
   $("dlg").showModal();
 });
 
-// Setelah siswa kembali dari tab soal remedial, perbarui nilai remedialnya (maks. 1x per 30 detik)
+// Setelah siswa kembali dari tab soal remedial, baca ulang rekap dan remedialnya (maks. 1x per 30 detik)
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !cur || Date.now() - tAkhir < 30000) return;
   tAkhir = Date.now();
-  try { await ambilRem(cur); load(cur); } catch {}
+  try { await ambil(cur); load(cur); } catch {}
 });
 
 // ---------- Muat awal: daftar siswa & pengaturan (sekali, dengan cache) ----------

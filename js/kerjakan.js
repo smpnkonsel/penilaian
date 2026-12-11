@@ -18,7 +18,7 @@
 import { db } from './firebase.js';
 import { ambilDokumen } from './storage.js';
 import { parseSoalBaru } from './parser.js';
-import { naik } from './target.js';
+import { naik, akhirRemedial } from './target.js';
 
 window.__ujianJalan = true;
 
@@ -958,6 +958,45 @@ async function kirim() {
     }
 
     await db.doc('remedial/' + rid).set(data, { merge: true });
+
+    // Perbarui rekap milik siswa ini saja (1 baca, 1 tulis)
+    try {
+      const snap = await bacaDoc('rekap/' + rid);
+      if (snap.exists()) {
+        const r = snap.data();
+        const best = { ...d, ...data };
+        if (r.asli != null && r.asli < r.kktp) {
+          const baruRekap = {
+            remedial: best.nilai,
+            akhir: akhirRemedial(r.asli, [r.formatif, r.sumatif, r.ujian], best, r.kktp),
+            diperbarui: Date.now()
+          };
+
+          // Tuntas: isi kotak kosong milik siswa ini sesuai rencana dari Simpan Rekap
+          const p = data.tuntas && r.rencana ? JSON.parse(r.rencana) : null;
+          if (p) {
+            const kunci = String(data.nis || data.nama);
+            await Promise.all(p.kotak.map(([jenis, tp]) => {
+              const id = ['remedial', kelas, mapel, jenis, tp, kunci]
+                .map(encodeURIComponent).join('|');
+              return db.doc('nilai/' + id).set({
+                studentId: data.studentId, kelas, mapel, jenis, tp,
+                nis: data.nis, nama: data.nama, nilai: p.nilai
+              }, { merge: true });
+            }));
+            Object.assign(baruRekap, {
+              asli: r.kktp, akhir: r.kktp,
+              formatif: p.formatif, sumatif: p.sumatif, rencana: null
+            });
+          }
+
+          await db.doc('rekap/' + rid).set(baruRekap, { merge: true });
+          if (p) await db.doc('remedial/' + rid).set({ diterapkan: Date.now() }, { merge: true });
+        }
+      }
+    } catch (e) {
+      console.warn('Rekap belum diperbarui:', e);
+    }
 
     state.saved = true;
     save();
